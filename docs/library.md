@@ -81,6 +81,8 @@ npm run seed:demo -- --refresh-files                              # local
 npm run seed:demo:remote -- https://cookshelf.vercel.app --refresh-files
 ```
 
+Files are replaced **in place** (a published book may never be left without a file, so "delete, then upload" is refused by the catalog rules), and a missing EPUB is added.
+
 (`--reset` would delete books, which is refused for books that have been ordered.)
 
 ## Tests

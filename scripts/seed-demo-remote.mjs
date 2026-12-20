@@ -108,19 +108,22 @@ for (const name of CATEGORIES) {
   categoryIds[name] = created.json.doc.id
 }
 
-/** Gives a demo book both formats with the current demo content, replacing any earlier files. */
+/**
+ * Gives a demo book both formats with the current demo content. A format that already exists is replaced IN PLACE
+ * (a published book may never be left without a file, so deleting first is not allowed); a missing one is added.
+ */
 async function putFiles(bookId, slug, source) {
   const old = await api(`/api/book-files?where[book][equals]=${bookId}&limit=10&depth=0`, { token })
-  for (const file of old.json?.docs ?? []) {
-    const res = await api(`/api/book-files/${file.id}`, { method: 'DELETE', token })
-    if (!res.ok) fail(`Removing an old file of "${slug}"`, res)
-  }
   for (const [buffer, type, ext] of [
     [makePdf(source), 'application/pdf', 'pdf'],
     [makeEpub(source), 'application/epub+zip', 'epub'],
   ]) {
-    const file = await upload('book-files', { book: bookId }, { name: `${slug}.${ext}`, type, buffer }, token)
-    if (!file.ok) fail(`Uploading the ${ext.toUpperCase()} for "${slug}"`, file)
+    const existing = (old.json?.docs ?? []).find((doc) => doc.format === ext)
+    const form = new FormData()
+    form.append('_payload', JSON.stringify(existing ? {} : { book: bookId }))
+    form.append('file', new Blob([buffer], { type }), `${slug}.${ext}`)
+    const res = await api(existing ? `/api/book-files/${existing.id}` : '/api/book-files', { method: existing ? 'PATCH' : 'POST', form, token })
+    if (!res.ok) fail(`${existing ? 'Replacing' : 'Uploading'} the ${ext.toUpperCase()} for "${slug}"`, res)
   }
 }
 

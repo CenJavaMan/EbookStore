@@ -72,21 +72,20 @@ for (const name of CATEGORIES) {
   categoryIds[name] = existing.docs[0]?.id ?? (await payload.create({ collection: 'categories', data: { name }, overrideAccess: true })).id
 }
 
-/** Gives a demo book both formats with the current demo content, replacing any earlier files. */
+/**
+ * Gives a demo book both formats with the current demo content. A format that already exists is replaced IN
+ * PLACE (a published book may never be left without a file, so deleting first is not allowed); a missing one is added.
+ */
 async function putFiles(book, source) {
   const old = await payload.find({ collection: 'book-files', where: { book: { equals: book.id } }, limit: 10, depth: 0, overrideAccess: true })
-  for (const file of old.docs) await payload.delete({ collection: 'book-files', id: file.id, overrideAccess: true, context: { skipRevalidate: true } })
   for (const [data, mimetype, ext] of [
     [makePdf(source), 'application/pdf', 'pdf'],
     [makeEpub(source), 'application/epub+zip', 'epub'],
   ]) {
-    await payload.create({
-      collection: 'book-files',
-      data: { book: book.id },
-      file: { data, mimetype, name: `${book.slug}.${ext}`, size: data.length },
-      overrideAccess: true,
-      context: { skipRevalidate: true },
-    })
+    const file = { data, mimetype, name: `${book.slug}.${ext}`, size: data.length }
+    const existing = old.docs.find((doc) => doc.format === ext)
+    if (existing) await payload.update({ collection: 'book-files', id: existing.id, data: {}, file, overrideAccess: true, context: { skipRevalidate: true } })
+    else await payload.create({ collection: 'book-files', data: { book: book.id }, file, overrideAccess: true, context: { skipRevalidate: true } })
   }
 }
 
