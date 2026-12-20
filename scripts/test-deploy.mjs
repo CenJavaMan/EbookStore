@@ -93,4 +93,19 @@ for (const path of ['/', '/books', '/cart', '/login', '/register', '/sitemap.xml
 }
 check('an unknown book is a 404', (await fetch(`${BASE}/books/nope`)).status === 404)
 
+console.log('\nPayments on the production build')
+{
+  const { signBody, SIGNATURE_HEADER } = await import('../src/lib/payments/signature.ts')
+  const body = JSON.stringify({ id: 'evt_deploy_check', type: 'payment.succeeded', reference: 'sim_000000000000000000000000', amount: 1, currency: 'USD', occurredAt: new Date().toISOString() })
+  const post = (headers) => fetch(`${BASE}/webhooks/payments/simulator`, { method: 'POST', headers, body })
+  check('the webhook rejects an unsigned request (so the provider and its secret are configured)', (await post({})).status === 401)
+  check('it rejects a signature made with the development default secret', (await post({ [SIGNATURE_HEADER]: signBody('dev-only-payment-webhook-secret-not-for-production', body) })).status === 401)
+  const realSecret = process.env.PAYMENT_WEBHOOK_SECRET
+  if (realSecret) {
+    const ok = await post({ [SIGNATURE_HEADER]: signBody(realSecret, body) })
+    check('a correctly signed event for an unknown payment is acknowledged', ok.status === 200)
+  }
+  check('the simulator page is reachable on the demo build', (await fetch(`${BASE}/pay/simulator/not-a-reference`)).status === 404)
+}
+
 summary()

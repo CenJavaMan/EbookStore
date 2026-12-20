@@ -1,5 +1,6 @@
 import * as migration_20261220_113239_initial from './20261220_113239_initial';
 import * as migration_20261220_134018_orders_entitlements from './20261220_134018_orders_entitlements';
+import * as migration_20261220_141122_payments from './20261220_141122_payments';
 
 export const migrations = [
   {
@@ -10,6 +11,11 @@ export const migrations = [
   {
     up: migration_20261220_134018_orders_entitlements.up,
     down: migration_20261220_134018_orders_entitlements.down,
-    name: '20261220_134018_orders_entitlements'
+    name: '20261220_134018_orders_entitlements',
+  },
+  {
+    up: migration_20261220_141122_payments.up,
+    down: migration_20261220_141122_payments.down,
+    name: '20261220_141122_payments'
   },
 ];

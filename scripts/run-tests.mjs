@@ -18,7 +18,7 @@
  *                            suite (security headers, secure cookies, first-admin safeguard).
  */
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
-import { rmSync } from 'node:fs'
+import { openSync, rmSync } from 'node:fs'
 import nextEnv from '@next/env'
 import {
   CreateBucketCommand,
@@ -66,7 +66,7 @@ async function emptyBucket() {
   } while (token)
 }
 
-const ALL_SUITES = ['access', 'catalog', 'storage', 'storefront', 'cart', 'orders']
+const ALL_SUITES = ['access', 'catalog', 'storage', 'storefront', 'cart', 'orders', 'payments']
 const PROD_SUITES = ['deploy']
 const requested = process.argv.slice(2).filter((arg) => ALL_SUITES.includes(arg))
 if (REAL_STORAGE && requested.some((suite) => suite !== 'storage')) {
@@ -127,7 +127,7 @@ const env = {
   NEXT_PUBLIC_SERVER_URL: BASE,
   NEXT_DIST_DIR: TEST_DIST_DIR,
   ...(PRODUCTION
-    ? { DEMO_MODE: 'true', INITIAL_ADMIN_EMAIL: 'first-admin@example.test', PAYLOAD_SECRET: process.env.PAYLOAD_SECRET || 'production-rehearsal-secret-0123456789abcdef' }
+    ? { DEMO_MODE: 'true', INITIAL_ADMIN_EMAIL: 'first-admin@example.test', PAYLOAD_SECRET: process.env.PAYLOAD_SECRET || 'production-rehearsal-secret-0123456789abcdef', PAYMENT_WEBHOOK_SECRET: 'production-rehearsal-webhook-secret-0123456789' }
     : {}),
   ...(REAL_STORAGE
     ? {}
@@ -172,7 +172,8 @@ try {
   }
   server = spawn(process.execPath, ['node_modules/next/dist/bin/next', PRODUCTION ? 'start' : 'dev', '-p', String(PORT)], {
     env,
-    stdio: 'ignore',
+    // TEST_SERVER_LOG=<file> keeps the server output, to debug a failing check.
+    stdio: process.env.TEST_SERVER_LOG ? ['ignore', openSync(process.env.TEST_SERVER_LOG, 'w'), openSync(process.env.TEST_SERVER_LOG, 'a')] : 'ignore',
     detached: process.platform !== 'win32',
   })
   await waitForServer(server)

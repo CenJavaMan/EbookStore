@@ -43,7 +43,8 @@ const rejects = async (promise) => {
 const orderNumberOf = (res) => res.location?.match(/\/orders\/(CS-[0-9A-HJKMNP-TV-Z]{10})(?:$|\?)/)?.[1] ?? null
 const isCheckoutForm = (f) =>
   f.inputs.some((i) => i.name?.startsWith('$ACTION_ID')) && !hasField('bookId')(f) && !f.buttons.some((b) => b.name === 'locale')
-const isCancelForm = hasField('orderNumber')
+// The order page has two forms with an order number: "Pay now" first, "Cancel order" last.
+const isCancelForm = (f, _i, all) => hasField('orderNumber')(f) && all.filter(hasField('orderNumber')).at(-1) === f
 const checkout = (s, fields = {}) => submitForm(s, '/cart', isCheckoutForm, fields)
 const addBook = (s, book) => submitForm(s, `/books/${book.slug}`, hasField('bookId', book.id), {})
 

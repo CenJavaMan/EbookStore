@@ -8,7 +8,7 @@
  */
 import { spawnSync } from 'node:child_process'
 
-const REQUIRED = ['DATABASE_URL', 'PAYLOAD_SECRET', 'NEXT_PUBLIC_SERVER_URL', 'S3_ENDPOINT', 'S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY']
+const REQUIRED = ['DATABASE_URL', 'PAYLOAD_SECRET', 'NEXT_PUBLIC_SERVER_URL', 'S3_ENDPOINT', 'S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY', 'PAYMENT_WEBHOOK_SECRET']
 const missing = REQUIRED.filter((name) => !process.env[name]?.trim())
 if (missing.length) {
   console.error(`\nMissing environment variables: ${missing.join(', ')}\nSee docs/deployment.md.`)
@@ -16,6 +16,10 @@ if (missing.length) {
 }
 if (process.env.PAYLOAD_SECRET.length < 32) {
   console.error('\nPAYLOAD_SECRET is too short. Use at least 32 random characters (see docs/deployment.md).')
+  process.exit(1)
+}
+if (process.env.PAYMENT_WEBHOOK_SECRET.length < 32) {
+  console.error('\nPAYMENT_WEBHOOK_SECRET is too short. Use at least 32 random characters (see docs/deployment.md).')
   process.exit(1)
 }
 if (!/^https:\/\//.test(process.env.NEXT_PUBLIC_SERVER_URL) && process.env.NODE_ENV === 'production' && process.env.VERCEL) {

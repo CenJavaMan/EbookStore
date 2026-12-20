@@ -76,6 +76,8 @@ export interface Config {
     orders: Order;
     'order-items': OrderItem;
     entitlements: Entitlement;
+    payments: Payment;
+    'payment-events': PaymentEvent;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -96,6 +98,8 @@ export interface Config {
     orders: OrdersSelect<false> | OrdersSelect<true>;
     'order-items': OrderItemsSelect<false> | OrderItemsSelect<true>;
     entitlements: EntitlementsSelect<false> | EntitlementsSelect<true>;
+    payments: PaymentsSelect<false> | PaymentsSelect<true>;
+    'payment-events': PaymentEventsSelect<false> | PaymentEventsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -357,6 +361,48 @@ export interface Entitlement {
   createdAt: string;
 }
 /**
+ * Status "late" means money arrived after the order was closed. Refund it at the provider.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payments".
+ */
+export interface Payment {
+  id: number;
+  order: number | Order;
+  provider: string;
+  /**
+   * The provider's id for this payment.
+   */
+  reference: string;
+  /**
+   * Where the buyer pays. Kept so a second click opens the same payment.
+   */
+  redirectUrl?: string | null;
+  amount: number;
+  currency: 'IDR' | 'USD';
+  status: 'pending' | 'succeeded' | 'failed' | 'expired' | 'refunded' | 'late';
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payment-events".
+ */
+export interface PaymentEvent {
+  id: number;
+  provider: string;
+  eventId: string;
+  type: string;
+  reference: string;
+  order?: (number | null) | Order;
+  /**
+   * What the server did with the event.
+   */
+  outcome: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -415,6 +461,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'entitlements';
         value: number | Entitlement;
+      } | null)
+    | ({
+        relationTo: 'payments';
+        value: number | Payment;
+      } | null)
+    | ({
+        relationTo: 'payment-events';
+        value: number | PaymentEvent;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -644,6 +698,35 @@ export interface EntitlementsSelect<T extends boolean = true> {
   status?: T;
   grantedAt?: T;
   revokedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payments_select".
+ */
+export interface PaymentsSelect<T extends boolean = true> {
+  order?: T;
+  provider?: T;
+  reference?: T;
+  redirectUrl?: T;
+  amount?: T;
+  currency?: T;
+  status?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payment-events_select".
+ */
+export interface PaymentEventsSelect<T extends boolean = true> {
+  provider?: T;
+  eventId?: T;
+  type?: T;
+  reference?: T;
+  order?: T;
+  outcome?: T;
   updatedAt?: T;
   createdAt?: T;
 }

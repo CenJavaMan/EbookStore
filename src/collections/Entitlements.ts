@@ -30,7 +30,11 @@ export const Entitlements: CollectionConfig = {
       },
     ],
     beforeChange: [
-      ({ data }) => (data.status === 'revoked' && !data.revokedAt ? { ...data, revokedAt: new Date().toISOString() } : data),
+      ({ data }) => {
+        if (data.status === 'revoked' && !data.revokedAt) return { ...data, revokedAt: new Date().toISOString() }
+        if (data.status === 'active' && data.revokedAt === undefined) return { ...data, revokedAt: null }
+        return data
+      },
     ],
   },
   fields: [

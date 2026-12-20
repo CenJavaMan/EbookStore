@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 
 import { cancelOrderAction } from '@/actions/checkout'
+import { startPaymentAction } from '@/actions/payment'
 import { OrderStatusBadge } from '@/components/store/order-status'
 import { getCurrentUser } from '@/lib/auth'
 import { formatAmount } from '@/lib/currency'
@@ -15,8 +16,8 @@ export async function generateMetadata({ params }: PageProps<'/orders/[orderNumb
   return { title: t.orderTitle(orderNumber), robots: { index: false, follow: false } }
 }
 
-export default async function OrderPage({ params }: PageProps<'/orders/[orderNumber]'>) {
-  const [{ locale, t }, user, { orderNumber }] = await Promise.all([getMessages(), getCurrentUser(), params])
+export default async function OrderPage({ params, searchParams }: PageProps<'/orders/[orderNumber]'>) {
+  const [{ locale, t }, user, { orderNumber }, query] = await Promise.all([getMessages(), getCurrentUser(), params, searchParams])
   if (!user) redirect(`/login?next=/orders/${encodeURIComponent(orderNumber)}`)
 
   const found = await getOrderForUser(user, orderNumber)
@@ -42,6 +43,16 @@ export default async function OrderPage({ params }: PageProps<'/orders/[orderNum
       </div>
 
       <p className="rounded-lg bg-secondary px-4 py-3 text-sm text-secondary-foreground">{note}</p>
+      {order.status === 'pending' && query.returned && (
+        <p role="status" className="rounded-lg border px-4 py-3 text-sm text-muted-foreground">
+          {t.paymentProcessing}
+        </p>
+      )}
+      {query.payment === 'unavailable' && (
+        <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          {t.paymentUnavailable}
+        </p>
+      )}
 
       <ul className="flex flex-col divide-y rounded-xl border">
         {items.map((item) => (
@@ -61,7 +72,15 @@ export default async function OrderPage({ params }: PageProps<'/orders/[orderNum
 
       {order.status === 'pending' && (
         <div className="flex flex-col gap-3">
-          <p className="text-sm text-muted-foreground">{t.paymentSoon}</p>
+          <form action={startPaymentAction}>
+            <input type="hidden" name="orderNumber" value={order.orderNumber} />
+            <button
+              type="submit"
+              className="inline-flex h-11 items-center rounded-full bg-primary px-7 text-sm font-medium text-primary-foreground outline-none transition-colors hover:bg-primary/85 focus-visible:ring-3 focus-visible:ring-ring/60"
+            >
+              {t.payNow}
+            </button>
+          </form>
           <form action={cancelOrderAction}>
             <input type="hidden" name="orderNumber" value={order.orderNumber} />
             <button

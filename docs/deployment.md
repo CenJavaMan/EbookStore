@@ -62,6 +62,7 @@ Settings → Environment Variables. Mark the secrets as Sensitive.
 |------|-------|
 | `PAYLOAD_SECRET` | 64 random hex characters. Generate: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Changing it later logs everyone out. |
 | `NEXT_PUBLIC_SERVER_URL` | `https://cookshelf.vercel.app` (exact origin, https, no trailing slash). Set it **before** the first build. |
+| `PAYMENT_WEBHOOK_SECRET` | 64 random hex characters (same command as `PAYLOAD_SECRET`, but a different value). Signs payment webhooks; the build fails without it. See [payments.md](payments.md) |
 | `DEMO_MODE` | `true` |
 | `INITIAL_ADMIN_EMAIL` | Your email. Only this address can create the first (superadmin) account. |
 | `S3_ENDPOINT` | `https://<ACCOUNT_ID>.r2.cloudflarestorage.com` |

@@ -8,6 +8,8 @@ import { MAX_CART_ITEMS } from '@/lib/cart/limits'
 import type { Order, OrderItem, User } from '@/payload-types'
 
 import { generateOrderNumber, MAX_PENDING_ORDERS, ORDER_NUMBER_PATTERN, ORDER_TTL_MS } from './constants'
+import { lockOrder } from '@/lib/payments/process'
+
 import { listOwnedBookIds } from './ownership'
 
 /**
@@ -186,6 +188,29 @@ export async function cancelOrder(user: User, orderNumber: string): Promise<bool
   const found = await getOrderForUser(user, orderNumber)
   if (!found || found.order.status !== 'pending') return false
   const payload = await getPayload({ config })
-  await payload.update({ collection: 'orders', id: found.order.id, data: { status: 'cancelled' }, overrideAccess: true })
-  return true
+  const req = await createLocalReq({}, payload)
+  const started = await initTransaction(req)
+  try {
+    await lockOrder(payload, req, found.order.id)
+    // Re-read under the lock: a payment may have been confirmed a moment ago.
+    const current = await payload.findByID({ collection: 'orders', id: found.order.id, depth: 0, overrideAccess: true, req })
+    if (current.status !== 'pending') {
+      if (started) await killTransaction(req)
+      return false
+    }
+    await payload.update({ collection: 'orders', id: current.id, data: { status: 'cancelled' }, overrideAccess: true, req })
+    // The buyer no longer intends to pay: close the open payment so its page cannot be used any more.
+    await payload.update({
+      collection: 'payments',
+      where: { and: [{ order: { equals: current.id } }, { status: { equals: 'pending' } }] },
+      data: { status: 'expired' },
+      overrideAccess: true,
+      req,
+    })
+    if (started) await commitTransaction(req)
+    return true
+  } catch (error) {
+    if (started) await killTransaction(req)
+    throw error
+  }
 }
