@@ -19,7 +19,7 @@ export type SignedUrlPurpose = keyof typeof SIGNED_URL_TTL_SECONDS
 const MAX_TTL_SECONDS = 900
 
 let client: S3Client | undefined
-const getClient = () => (client ??= new S3Client(s3ClientConfig))
+export const getClient = () => (client ??= new S3Client(s3ClientConfig))
 
 /**
  * Object key of a book file. Mirrors @payloadcms/storage-s3: the plugin stores the

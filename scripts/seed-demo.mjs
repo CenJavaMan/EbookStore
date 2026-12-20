@@ -5,6 +5,7 @@
  *
  *   npm run seed:demo                 add the demo books
  *   npm run seed:demo -- --reset      first remove demo content from an earlier seed
+ *   npm run seed:demo -- --refresh-files   give existing demo books fresh PDF and EPUB files (keeps books and orders)
  *
  * --reset only touches rows this script created: books whose publisher is "Demo Press",
  * their covers and files, and the demo categories once they have no books left.
@@ -14,7 +15,7 @@
  */
 import nextEnv from '@next/env'
 
-import { BOOKS, CATEGORIES, DEMO_PUBLISHER, makeCover, PDF, RETIRED_CATEGORIES, slugify } from './lib/demo-data.mjs'
+import { BOOKS, CATEGORIES, DEMO_PUBLISHER, makeCover, makeEpub, makePdf, RETIRED_CATEGORIES, slugify } from './lib/demo-data.mjs'
 
 nextEnv.loadEnvConfig(process.cwd(), false, { info() {}, error: console.error })
 
@@ -71,11 +72,36 @@ for (const name of CATEGORIES) {
   categoryIds[name] = existing.docs[0]?.id ?? (await payload.create({ collection: 'categories', data: { name }, overrideAccess: true })).id
 }
 
+/** Gives a demo book both formats with the current demo content, replacing any earlier files. */
+async function putFiles(book, source) {
+  const old = await payload.find({ collection: 'book-files', where: { book: { equals: book.id } }, limit: 10, depth: 0, overrideAccess: true })
+  for (const file of old.docs) await payload.delete({ collection: 'book-files', id: file.id, overrideAccess: true, context: { skipRevalidate: true } })
+  for (const [data, mimetype, ext] of [
+    [makePdf(source), 'application/pdf', 'pdf'],
+    [makeEpub(source), 'application/epub+zip', 'epub'],
+  ]) {
+    await payload.create({
+      collection: 'book-files',
+      data: { book: book.id },
+      file: { data, mimetype, name: `${book.slug}.${ext}`, size: data.length },
+      overrideAccess: true,
+      context: { skipRevalidate: true },
+    })
+  }
+}
+
+const refreshFiles = process.argv.includes('--refresh-files')
 let created = 0
 let skipped = 0
+let refreshed = 0
 for (const [title, authors, category, idr, usd, description, colors] of BOOKS) {
   const existing = await payload.find({ collection: 'books', where: { slug: { equals: slugify(title) } }, limit: 1, overrideAccess: true })
   if (existing.docs.length) {
+    if (refreshFiles && existing.docs[0].publisher === DEMO_PUBLISHER) {
+      await putFiles(existing.docs[0], { title, authors, description })
+      refreshed++
+      console.log(`  refreshed files of ${title}`)
+    }
     skipped++
     continue
   }
@@ -97,17 +123,11 @@ for (const [title, authors, category, idr, usd, description, colors] of BOOKS) {
     overrideAccess: true,
     context: { skipRevalidate: true },
   })
-  await payload.create({
-    collection: 'book-files',
-    data: { book: book.id },
-    file: { data: PDF, mimetype: 'application/pdf', name: `${book.slug}.pdf`, size: PDF.length },
-    overrideAccess: true,
-    context: { skipRevalidate: true },
-  })
+  await putFiles(book, { title, authors, description })
   await payload.update({ collection: 'books', id: book.id, data: { cover: cover.id, status: 'published' }, overrideAccess: true, context: { skipRevalidate: true } })
   created++
   console.log(`  created ${title}`)
 }
 
-console.log(`\nDone: ${created} created, ${skipped} already existed. If the storefront still shows old data, restart "npm run dev" (the catalog cache lasts up to an hour).`)
+console.log(`\nDone: ${created} created, ${skipped} already existed${refreshFiles ? `, ${refreshed} had their files refreshed` : ''}. If the storefront still shows old data, restart "npm run dev" (the catalog cache lasts up to an hour).`)
 process.exit(0)

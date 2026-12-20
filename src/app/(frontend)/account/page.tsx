@@ -39,6 +39,11 @@ export default async function AccountPage() {
 
       <div className="flex flex-wrap items-center gap-3">
         {user.role === 'buyer' && (
+          <Link href="/library" className="inline-flex h-10 items-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/85">
+            {t.myLibrary}
+          </Link>
+        )}
+        {user.role === 'buyer' && (
           <Link href="/orders" className="inline-flex h-10 items-center rounded-full border px-5 text-sm font-medium transition-colors hover:bg-muted">
             {t.myOrders}
           </Link>

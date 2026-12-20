@@ -17,11 +17,11 @@ import readline from 'node:readline'
 import { Writable } from 'node:stream'
 
 import { BASE, api, upload } from './lib/helpers.mjs'
-import { BOOKS, CATEGORIES, DEMO_PUBLISHER, PDF, RETIRED_CATEGORIES, makeCover, slugify } from './lib/demo-data.mjs'
+import { BOOKS, CATEGORIES, DEMO_PUBLISHER, RETIRED_CATEGORIES, makeCover, makeEpub, makePdf, slugify } from './lib/demo-data.mjs'
 
 const target = process.argv[2]
 if (!target || !/^https?:\/\//.test(target)) {
-  console.error('Usage: npm run seed:demo:remote -- https://your-site.example [--reset]')
+  console.error('Usage: npm run seed:demo:remote -- https://your-site.example [--reset | --refresh-files]')
   process.exit(2)
 }
 const url = new URL(target)
@@ -31,6 +31,7 @@ if (url.protocol !== 'https:' && !local) {
   process.exit(2)
 }
 const reset = process.argv.includes('--reset')
+const refreshFiles = process.argv.includes('--refresh-files')
 
 function ask(question, { hidden = false } = {}) {
   return new Promise((resolve) => {
@@ -107,12 +108,34 @@ for (const name of CATEGORIES) {
   categoryIds[name] = created.json.doc.id
 }
 
+/** Gives a demo book both formats with the current demo content, replacing any earlier files. */
+async function putFiles(bookId, slug, source) {
+  const old = await api(`/api/book-files?where[book][equals]=${bookId}&limit=10&depth=0`, { token })
+  for (const file of old.json?.docs ?? []) {
+    const res = await api(`/api/book-files/${file.id}`, { method: 'DELETE', token })
+    if (!res.ok) fail(`Removing an old file of "${slug}"`, res)
+  }
+  for (const [buffer, type, ext] of [
+    [makePdf(source), 'application/pdf', 'pdf'],
+    [makeEpub(source), 'application/epub+zip', 'epub'],
+  ]) {
+    const file = await upload('book-files', { book: bookId }, { name: `${slug}.${ext}`, type, buffer }, token)
+    if (!file.ok) fail(`Uploading the ${ext.toUpperCase()} for "${slug}"`, file)
+  }
+}
+
 let createdCount = 0
 let skipped = 0
+let refreshed = 0
 for (const [title, authors, category, idr, usd, description, colors] of BOOKS) {
   const slug = slugify(title)
   const exists = await api(`/api/books?where[slug][equals]=${slug}&limit=1&depth=0`, { token })
   if (exists.json?.totalDocs > 0) {
+    if (refreshFiles && exists.json.docs[0].publisher === DEMO_PUBLISHER) {
+      await putFiles(exists.json.docs[0].id, slug, { title, authors, description })
+      refreshed++
+      console.log(`  refreshed files of ${title}`)
+    }
     skipped++
     continue
   }
@@ -128,12 +151,11 @@ for (const [title, authors, category, idr, usd, description, colors] of BOOKS) {
   if (png.length > 3.5 * 1024 * 1024) console.warn(`  warning: the cover for "${title}" is ${Math.round(png.length / 1024)} KB, close to Vercel's 4.5 MB limit`)
   const cover = await upload('covers', { alt: `Cover of ${title}` }, { name: `${slug}.png`, type: 'image/png', buffer: png }, token)
   if (!cover.ok) fail(`Uploading the cover for "${title}"`, cover)
-  const file = await upload('book-files', { book: book.json.doc.id }, { name: `${slug}.pdf`, type: 'application/pdf', buffer: PDF }, token)
-  if (!file.ok) fail(`Uploading the file for "${title}"`, file)
+  await putFiles(book.json.doc.id, slug, { title, authors, description })
 
   const published = await api(`/api/books/${book.json.doc.id}`, { method: 'PATCH', token, body: { cover: cover.json.doc.id, status: 'published' } })
   if (!published.ok) fail(`Publishing "${title}"`, published)
   createdCount++
   console.log(`  created ${title}`)
 }
-console.log(`\nDone: ${createdCount} created, ${skipped} already existed. Open ${BASE}/books`)
+console.log(`\nDone: ${createdCount} created, ${skipped} already existed${refreshFiles ? `, ${refreshed} had their files refreshed` : ''}. Open ${BASE}/books`)

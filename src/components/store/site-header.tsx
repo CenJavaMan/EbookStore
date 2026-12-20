@@ -1,4 +1,4 @@
-import { Search, ShoppingBag, UserRound } from 'lucide-react'
+import { BookOpen, Search, ShoppingBag, UserRound } from 'lucide-react'
 import Link from 'next/link'
 
 import { Logo } from '@/components/brand/logo'
@@ -34,6 +34,12 @@ export async function SiteHeader({ locale, t }: { locale: Locale; t: Messages })
           <Input id="site-search" type="search" name="q" maxLength={100} placeholder={t.searchPlaceholder} className="h-9 rounded-full pl-8" />
         </form>
         <div className="flex shrink-0 items-center gap-0.5">
+          {user?.role === 'buyer' && (
+            <Link href="/library" className={iconLink} aria-label={t.myLibrary}>
+              <BookOpen className="size-5" aria-hidden />
+              <span className="hidden lg:inline">{t.myLibrary}</span>
+            </Link>
+          )}
           <Link href="/cart" className={iconLink} aria-label={t.cartLabelCount(cartCount)}>
             <ShoppingBag className="size-5" aria-hidden />
             {cartCount > 0 && (

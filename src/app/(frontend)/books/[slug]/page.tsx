@@ -8,9 +8,11 @@ import { addToCartAction } from '@/actions/cart'
 import { Price } from '@/components/store/price'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
+import { getCurrentUser } from '@/lib/auth'
 import { getBookBySlug, getRelatedBooks } from '@/lib/catalog'
 import { CURRENCY_DECIMALS } from '@/lib/currency'
 import { getCartBookIds } from '@/lib/cart'
+import { listOwnedBookIds } from '@/lib/orders/ownership'
 import { currencyFor, LOCALE_CURRENCY, LOCALE_NAMES, LOCALES, type Locale } from '@/lib/i18n'
 import { getMessages } from '@/lib/i18n/server'
 
@@ -54,6 +56,8 @@ export default async function BookPage({ params }: PageProps<'/books/[slug]'>) {
 
   const [related, cartIds] = await Promise.all([getRelatedBooks(book.id, book.categories[0]?.id ?? null), getCartBookIds()])
   const inCart = cartIds.includes(book.id)
+  const user = await getCurrentUser()
+  const owned = user?.role === 'buyer' && (await listOwnedBookIds(user.id)).has(book.id)
   const canBuyHere = book.prices.some((p) => p.currency === currency)
   const otherLocale = LOCALES.find((l) => book.prices.some((p) => p.currency === LOCALE_CURRENCY[l]))
 
@@ -121,7 +125,14 @@ export default async function BookPage({ params }: PageProps<'/books/[slug]'>) {
 
           <div className="flex flex-col gap-3 rounded-xl border p-5">
             <Price prices={book.prices} currency={currency} t={t} showNote className="text-2xl" />
-            {canBuyHere ? (
+            {owned ? (
+              <Link
+                href="/library"
+                className="inline-flex h-11 items-center justify-center rounded-full bg-primary px-6 text-sm font-medium text-primary-foreground outline-none transition-colors hover:bg-primary/85 focus-visible:ring-3 focus-visible:ring-ring/60"
+              >
+                {t.ownedLabel} · {t.goToLibrary}
+              </Link>
+            ) : canBuyHere ? (
               inCart ? (
                 <Link
                   href="/cart"

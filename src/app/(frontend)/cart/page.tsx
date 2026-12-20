@@ -67,7 +67,9 @@ export default async function CartPage({ searchParams }: PageProps<'/cart'>) {
                 </Link>
                 <p className="line-clamp-1 text-sm text-muted-foreground">{book.authors.join(', ')}</p>
                 {owned ? (
-                  <p className="mt-1 text-sm font-medium text-primary">{t.ownedLabel}</p>
+                  <Link href="/library" className="mt-1 w-fit text-sm font-medium text-primary hover:underline">
+                    {t.ownedLabel}
+                  </Link>
                 ) : price ? (
                   <p className="mt-1 text-sm font-medium tabular-nums">{formatAmount(price.amount, price.currency)}</p>
                 ) : (

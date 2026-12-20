@@ -43,6 +43,14 @@ export default async function OrderPage({ params, searchParams }: PageProps<'/or
       </div>
 
       <p className="rounded-lg bg-secondary px-4 py-3 text-sm text-secondary-foreground">{note}</p>
+      {order.status === 'paid' && (
+        <Link
+          href="/library"
+          className="inline-flex h-11 w-fit items-center rounded-full bg-primary px-7 text-sm font-medium text-primary-foreground outline-none transition-colors hover:bg-primary/85 focus-visible:ring-3 focus-visible:ring-ring/60"
+        >
+          {t.goToLibrary}
+        </Link>
+      )}
       {order.status === 'pending' && query.returned && (
         <p role="status" className="rounded-lg border px-4 py-3 text-sm text-muted-foreground">
           {t.paymentProcessing}

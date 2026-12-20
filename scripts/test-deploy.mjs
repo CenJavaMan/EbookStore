@@ -108,4 +108,13 @@ console.log('\nPayments on the production build')
   check('the simulator page is reachable on the demo build', (await fetch(`${BASE}/pay/simulator/not-a-reference`)).status === 404)
 }
 
+console.log('\nLibrary and readers on the production build')
+{
+  const guest = (path) => fetch(`${BASE}${path}`, { redirect: 'manual' })
+  check('the library needs a login', (await guest('/library')).status === 307)
+  check('the reader file stream needs a login (401)', (await guest('/library/some-book/file/pdf')).status === 401)
+  check('a download link needs a login', (await guest('/library/some-book/download/pdf')).status === 303)
+  check('the reader page needs a login', (await guest('/library/some-book/read/pdf')).status === 307)
+}
+
 summary()

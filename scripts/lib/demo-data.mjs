@@ -26,9 +26,7 @@ export const BOOKS = [
   ['Kitchen Science for Curious Cooks', ['Helen Park'], 'Food Culture', null, 1499, 'Why onions caramelize, why bread rises and why salt matters: the chemistry of cooking, explained plainly. Sold in USD only.', ['#1e3a8a', '#bfdbfe']],
 ]
 
-export const PDF = Buffer.from(
-  '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\nxref\n0 1\n0000000000 65535 f \ntrailer<</Root 1 0 R/Size 4>>\nstartxref\n0\n%%EOF\n',
-)
+export { makeEpub, makePdf } from './demo-content.mjs'
 
 const escapeXml = (text) => text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c])
 
