@@ -53,6 +53,8 @@ export default buildConfig({
   db: postgresAdapter({
     pool: {
       connectionString: process.env.DATABASE_URL || '',
+      // Serverless: each instance keeps a small pool. Raise it only if your database allows more connections.
+      max: Number(process.env.DATABASE_POOL_MAX) || 10,
     },
   }),
   sharp,

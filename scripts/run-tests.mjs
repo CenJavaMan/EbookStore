@@ -13,8 +13,11 @@
  *                            (Cloudflare R2). Opt-in. Never empties or deletes the bucket;
  *                            the suite deletes the few objects it creates.
  *   npm test -- access       run only scripts/test-access.mjs
+ *   npm run test:prod        production rehearsal: applies the real migrations to an empty
+ *                            database, builds, starts with `next start` and runs the deploy
+ *                            suite (security headers, secure cookies, first-admin safeguard).
  */
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { rmSync } from 'node:fs'
 import nextEnv from '@next/env'
 import {
@@ -28,6 +31,7 @@ import {
 // Opt-in smoke test against the real bucket from .env. Local mode below owns and wipes its bucket;
 // real mode must never do that.
 const REAL_STORAGE = process.argv.includes('--real-storage')
+const PRODUCTION = process.argv.includes('--production')
 if (REAL_STORAGE) nextEnv.loadEnvConfig(process.cwd(), false, { info() {}, error: console.error })
 
 const PORT = 3100
@@ -63,12 +67,17 @@ async function emptyBucket() {
 }
 
 const ALL_SUITES = ['access', 'catalog', 'storage', 'storefront', 'cart']
+const PROD_SUITES = ['deploy']
 const requested = process.argv.slice(2).filter((arg) => ALL_SUITES.includes(arg))
 if (REAL_STORAGE && requested.some((suite) => suite !== 'storage')) {
   console.error('--real-storage only supports the storage suite.')
   process.exit(2)
 }
-const suites = REAL_STORAGE ? ['storage'] : requested.length ? requested : ALL_SUITES
+const suites = PRODUCTION ? PROD_SUITES : REAL_STORAGE ? ['storage'] : requested.length ? requested : ALL_SUITES
+if (PRODUCTION && REAL_STORAGE) {
+  console.error('--production and --real-storage cannot be combined.')
+  process.exit(2)
+}
 
 const psql = (db, sql) =>
   execFileSync('docker', ['exec', CONTAINER, 'psql', '-U', PG_USER, '-d', db, '-v', 'ON_ERROR_STOP=1', '-c', sql], {
@@ -117,6 +126,9 @@ const env = {
   DATABASE_URL: `postgresql://${PG_USER}:${PG_PASSWORD}@localhost:${PG_PORT}/${TEST_DB}`,
   NEXT_PUBLIC_SERVER_URL: BASE,
   NEXT_DIST_DIR: TEST_DIST_DIR,
+  ...(PRODUCTION
+    ? { INITIAL_ADMIN_EMAIL: 'first-admin@example.test', PAYLOAD_SECRET: process.env.PAYLOAD_SECRET || 'production-rehearsal-secret-0123456789abcdef' }
+    : {}),
   ...(REAL_STORAGE
     ? {}
     : {
@@ -149,7 +161,16 @@ try {
 
   // Own build folder, wiped first: a stale data cache from an earlier run must not leak into this one.
   rmSync(TEST_DIST_DIR, { recursive: true, force: true })
-  server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'dev', '-p', String(PORT)], {
+  if (PRODUCTION) {
+    console.log('Checking that the migrations match the collections...')
+    if ((await runNode(['scripts/check-migrations.mjs'], process.env)) !== 0) throw new Error('Migration check failed.')
+    const npm = (args) => spawnSync('npm', args, { env, stdio: 'inherit', shell: process.platform === 'win32' }).status
+    console.log('Applying migrations to an empty database...')
+    if (npm(['run', 'payload', '--', 'migrate']) !== 0) throw new Error('Migrations failed.')
+    console.log('Building for production...')
+    if (npm(['run', 'build']) !== 0) throw new Error('Production build failed.')
+  }
+  server = spawn(process.execPath, ['node_modules/next/dist/bin/next', PRODUCTION ? 'start' : 'dev', '-p', String(PORT)], {
     env,
     stdio: 'ignore',
     detached: process.platform !== 'win32',

@@ -100,7 +100,21 @@ export const Users: CollectionConfig = {
           overrideAccess: true,
           req,
         })
-        return totalDocs === 0 ? { ...data, role: 'superadmin' } : data
+        if (totalDocs > 0) return data
+
+        // Production safeguard: when INITIAL_ADMIN_EMAIL is set, only that address may create the
+        // first account. Without it, whoever reaches /admin first on a fresh deployment would
+        // become superadmin. The users table stays empty until the right person signs up.
+        const allowed = process.env.INITIAL_ADMIN_EMAIL?.trim().toLowerCase()
+        const email = typeof data?.email === 'string' ? data.email.trim().toLowerCase() : ''
+        if (allowed && email !== allowed) {
+          throw new ValidationError({
+            collection: 'users',
+            errors: [{ message: 'The first account can only be created with the administrator email configured for this site.', path: 'email' }],
+            req,
+          })
+        }
+        return { ...data, role: 'superadmin' }
       },
     ],
     beforeChange: [
