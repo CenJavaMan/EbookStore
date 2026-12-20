@@ -86,7 +86,7 @@ check('setup: five books created (four published, one draft)', [alpha, beta, gam
 // --- home ----------------------------------------------------------------------
 console.log('Home')
 const home = await page('/')
-check('home renders', home.status === 200 && home.html.includes('Ebook Store'), String(home.status))
+check('home renders', home.status === 200 && home.html.includes('Cookshelf'), String(home.status))
 check('home lists published books', ['Alpha Tales', 'Beta Guide', 'Gamma Notes'].every((t) => home.html.includes(t)))
 check('home never shows drafts', !home.html.includes('Secret Draft') && !home.html.includes('Hidden Person'))
 check('home lists categories that have books', home.html.includes('Fiction') && home.html.includes('Non-Fiction'))
@@ -128,7 +128,7 @@ check('detail renders', detail.status === 200 && detail.html.includes('Alpha Tal
 check('detail shows the PDF format', /PDF/.test(detail.html))
 check('detail shows metadata', detail.html.includes('320') && detail.html.includes('Test House') && detail.html.includes('English'))
 check('detail links its category', detail.html.includes('/books?category=fiction'))
-check('detail has a canonical URL and title', detail.html.includes('rel="canonical"') && /<title>Alpha Tales by Ann Writer \| Ebook Store<\/title>/.test(detail.html))
+check('detail has a canonical URL and title', detail.html.includes('rel="canonical"') && /<title>Alpha Tales by Ann Writer \| Cookshelf<\/title>/.test(detail.html))
 check('detail has structured data with both offers', detail.html.includes('"priceCurrency":"IDR"') && detail.html.includes('"priceCurrency":"USD"'))
 check('related books are suggested', detail.html.includes('More in Fiction') && detail.html.includes('Gamma Notes'))
 check('unknown slug is a 404', (await page('/books/does-not-exist')).status === 404)

@@ -1,5 +1,5 @@
-import type { Metadata } from 'next'
-import { Geist, Geist_Mono } from 'next/font/google'
+import type { Metadata, Viewport } from 'next'
+import { Fraunces, Geist, Geist_Mono } from 'next/font/google'
 
 import { DemoBanner } from '@/components/store/demo-banner'
 import { SiteFooter } from '@/components/store/site-footer'
@@ -11,8 +11,12 @@ import './globals.css'
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
 const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin'] })
+// Serif used for headings and the logo wordmark: warm and bookish.
+const fraunces = Fraunces({ variable: '--font-fraunces', subsets: ['latin'] })
 
 const serverURL = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'
+
+export const viewport: Viewport = { themeColor: '#b4502b' }
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getMessages()
@@ -20,6 +24,8 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(serverURL),
     title: { default: t.siteName, template: `%s | ${t.siteName}` },
     description: t.siteDescription,
+    applicationName: t.siteName,
+    icons: { icon: '/icon.svg' },
     ...(isDemoMode() ? { robots: { index: false, follow: false } } : {}),
   }
 }
@@ -27,7 +33,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: LayoutProps<'/'>) {
   const { locale, t } = await getMessages()
   return (
-    <html lang={locale} className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html lang={locale} className={`${geistSans.variable} ${geistMono.variable} ${fraunces.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <a
           href="#main"

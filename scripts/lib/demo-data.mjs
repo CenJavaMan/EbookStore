@@ -3,7 +3,7 @@ import sharp from 'sharp'
 
 export const DEMO_PUBLISHER = 'Demo Press'
 
-export const CATEGORIES = ['Indonesian Cuisine', 'Baking & Desserts', 'Everyday Cooking', 'Healthy Eating', 'Drinks & Coffee', 'Food Culture']
+export const CATEGORIES = ['Indonesian Cuisine', 'Baking & Desserts', 'Everyday Cooking', 'Healthy Eating', 'Drinks & Coffee', 'Professional Kitchen', 'Food Culture']
 
 // Categories from earlier versions of this seed, removed by --reset when empty.
 export const RETIRED_CATEGORIES = ['Fiction', 'Non-Fiction', 'Technology', 'Children']
@@ -20,6 +20,8 @@ export const BOOKS = [
   ['Meal Prep for Busy Weeks', ['Tomas Berg'], 'Everyday Cooking', 109000, 899, 'Cook once on Sunday, eat well all week. Plans for one, two and four people, with freezer notes.', ['#0f766e', '#ccfbf1']],
   ['The Plant-Forward Kitchen', ['Anika Rao'], 'Healthy Eating', 119000, 899, 'Vegetable-led cooking that does not feel like a compromise: bowls, soups, grains and big salads.', ['#166534', '#d9f99d']],
   ['Cold Brew and Beyond', ['Diego Alvarez'], 'Drinks & Coffee', 89000, 699, 'Coffee, tea and non-alcoholic drinks for the home bar: syrups, infusions and a guide to brewing methods.', ['#1c1917', '#fbbf24']],
+  ['Mise en Place', ['Antoine Laurent'], 'Professional Kitchen', 169000, 1299, 'How working kitchens stay calm: prep lists, station setup, timing and the habits that keep a service on schedule.', ['#1f2937', '#e5e7eb']],
+  ['Sauces from the Line', ['Isabel Moretti'], 'Professional Kitchen', 159000, 1199, 'The mother sauces and ten finishing sauces that fill a restaurant pass, scaled for service and simplified for the home cook.', ['#7c2d12', '#ffedd5']],
   ['Street Food Atlas', ['Mai Tran'], 'Food Culture', 139000, 1099, 'A traveling eater’s guide to Southeast Asian street food, with the stories behind forty beloved dishes.', ['#9f1239', '#fecdd3']],
   ['Kitchen Science for Curious Cooks', ['Helen Park'], 'Food Culture', null, 1499, 'Why onions caramelize, why bread rises and why salt matters: the chemistry of cooking, explained plainly. Sold in USD only.', ['#1e3a8a', '#bfdbfe']],
 ]

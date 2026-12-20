@@ -84,7 +84,7 @@ Optional: `DATABASE_POOL_MAX` (default 10) if your database plan allows fewer co
    database or storage credentials are needed locally:
    `npm run seed:demo:remote -- https://cookshelf.vercel.app`
    It asks for the owner email and a hidden password (or reads `SEED_EMAIL` and `SEED_PASSWORD`), creates 6 categories
-   and 12 invented cookbooks with generated covers, and can be run again safely. `-- --reset` removes the demo books first.
+   and 14 invented cookbooks with generated covers, and can be run again safely. `-- --reset` removes the demo books first.
    You can also add your own categories and books in the admin (see the size limit above).
 5. Check the storefront, sign up as a buyer in a private window, add a book to the cart.
 

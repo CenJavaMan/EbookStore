@@ -34,6 +34,16 @@ export default buildConfig({
     importMap: {
       baseDir: path.resolve(dirname),
     },
+    meta: {
+      titleSuffix: '- Cookshelf',
+      icons: [{ rel: 'icon', type: 'image/svg+xml', url: '/icon.svg' }],
+    },
+    components: {
+      graphics: {
+        Logo: '/components/brand/admin-graphics#AdminLogo',
+        Icon: '/components/brand/admin-graphics#AdminIcon',
+      },
+    },
   },
   serverURL,
   // Cookie-authenticated requests are only accepted from our own origin.

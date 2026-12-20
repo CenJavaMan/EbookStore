@@ -35,7 +35,7 @@ export function CoverImage({ cover, title, variant = 'card', priority = false, s
         />
       ) : (
         <div
-          className="flex h-full w-full items-center justify-center bg-gradient-to-br from-stone-200 to-stone-300 p-4 text-center text-sm font-semibold text-stone-700"
+          className="flex h-full w-full items-center justify-center bg-gradient-to-br from-secondary to-accent p-4 text-center font-heading text-sm font-semibold text-accent-foreground"
           role="img"
           aria-label={title}
         >

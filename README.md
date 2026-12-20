@@ -1,12 +1,16 @@
-# Ebook Store
+# Cookshelf
 
-An online ebook store for **culinary and food** titles (cookbooks, baking, drinks, food culture and food writing), with an Apple Books style experience: catalog, cart, checkout through a payment gateway, reading in the browser, downloads, sales dashboard, reports and an AI assistant.
+An online ebook store for **culinary and food** titles (cookbooks for home cooks, bakers and professional chefs, drinks, food culture and food writing), with an Apple Books style experience: catalog, cart, checkout through a payment gateway, reading in the browser, downloads, sales dashboard, reports and an AI assistant.
 
 Built with Next.js 16 (App Router), Payload 3 CMS, PostgreSQL, Tailwind 4.
 
 ## Scope
 
-The catalog is limited to culinary and food ebooks. This is a content and copy decision, not a technical limit: the data model, checkout and reader are generic. Storefront text, demo data and categories are written for food. Suggested starting categories: Indonesian Cuisine, Baking & Desserts, Everyday Cooking, Healthy Eating, Drinks & Coffee, Food Culture (categories are managed in the admin).
+The catalog is limited to culinary and food ebooks. This is a content and copy decision, not a technical limit: the data model, checkout and reader are generic. Storefront text, demo data and categories are written for food. Suggested starting categories: Indonesian Cuisine, Baking & Desserts, Everyday Cooking, Healthy Eating, Drinks & Coffee, Professional Kitchen, Food Culture (categories are managed in the admin).
+
+## Brand
+
+The store is called **Cookshelf**. The logo is a chef's toque on an open cookbook (`src/components/brand/logo.tsx`, `public/icon.svg`, generated `favicon.ico` and `apple-icon.png`). The palette is warm cream with a terracotta accent (tokens in `src/app/(frontend)/globals.css`), headings use Fraunces. The admin panel shows the same logo through `admin.components.graphics` in `payload.config.ts`. Category icons on the home page are picked from keywords in the category slug (`src/components/store/category-icon.tsx`).
 
 ## Roles
 
@@ -37,7 +41,7 @@ The first account created at `/admin` becomes the `superadmin`. Create it before
 | `npm run dev` / `build` / `start` | Next.js |
 | `npm run lint` | ESLint |
 | `npm run seed:demo:remote -- <url>` | Fill a running site (for example the Vercel demo) with the demo cookbooks through its API, using an owner login |
-| `npm run seed:demo` | Fill the **development** database with 12 demo cookbooks (idempotent; `-- --reset` first removes earlier demo content; refuses production and non-local storage) |
+| `npm run seed:demo` | Fill the **development** database with 14 demo cookbooks (idempotent; `-- --reset` first removes earlier demo content; refuses production and non-local storage) |
 | `npm run generate:types` | Regenerate `src/payload-types.ts` after changing collections |
 | `npm run generate:importmap` | Regenerate the Payload admin import map |
 | `npm run deploy:build` | What Vercel runs: check env vars, apply migrations, build (see [docs/deployment.md](docs/deployment.md)) |
