@@ -48,6 +48,12 @@ export default buildConfig({
         Logo: '/components/brand/admin-graphics#AdminLogo',
         Icon: '/components/brand/admin-graphics#AdminIcon',
       },
+      // Sales dashboard for the owner: a link in the navigation, a 30 day summary on the home page, and a full report.
+      afterNavLinks: ['/components/admin/sales-nav-link#SalesNavLink'],
+      beforeDashboard: ['/components/admin/sales-glance#SalesGlance'],
+      views: {
+        sales: { Component: '/components/admin/sales-view#SalesView', path: '/sales', meta: { title: 'Sales' } },
+      },
     },
   },
   serverURL,

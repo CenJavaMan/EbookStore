@@ -8,7 +8,7 @@ export default function robots(): MetadataRoute.Robots {
   // A demo site must stay out of search results.
   if (isDemoMode()) return { rules: { userAgent: '*', disallow: '/' } }
   return {
-    rules: { userAgent: '*', allow: '/', disallow: ['/admin', '/api/', '/cart', '/account', '/orders', '/library', '/pay', '/webhooks', '/login', '/register'] },
+    rules: { userAgent: '*', allow: '/', disallow: ['/admin', '/api/', '/cart', '/account', '/orders', '/library', '/reports', '/pay', '/webhooks', '/login', '/register'] },
     sitemap: `${base}/sitemap.xml`,
   }
 }
