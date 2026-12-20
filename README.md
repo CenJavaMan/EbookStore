@@ -104,7 +104,7 @@ scripts/           test runner and black-box test suites
 
 ## Storefront
 
-- Pages: `/` (home), `/books` (search, category filter, sort, pagination), `/books/[slug]`, `/sitemap.xml`, `/robots.txt`. Guests can browse everything; only published books are visible.
+- Pages: `/` (home), `/books` (search, category filter, sort, "load more" in steps of 20), `/books/[slug]`, `/sitemap.xml`, `/robots.txt`. Guests can browse everything; only published books are visible.
 - **Language decides currency**: Indonesian (`id`) shows IDR prices, English (`en`) shows USD prices. The choice is a `locale` cookie set by a form + server action in the header (works without JavaScript). Without a saved choice the browser's `Accept-Language` is used, falling back to Indonesian. A book not sold in the shown currency shows its other price with a note; prices are never converted.
 - Interface text lives in `src/lib/i18n/messages.ts` (en and id; the compiler fails if a key is missing in one). Book titles, descriptions and category names are shown as entered in the admin.
 - Catalog data is cached with `unstable_cache` (tag `catalog`, 1 h) and invalidated by Payload hooks on any change to books, categories, covers or files. Pages themselves render per request because the layout reads the currency cookie.

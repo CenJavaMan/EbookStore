@@ -252,4 +252,27 @@ const priceChange = await api(`/api/books/${beta.doc.id}`, { method: 'PATCH', to
 const repriced = await eventually(async () => /Rp\s?99\.000/.test((await page('/books/beta-guide', { locale: 'id' })).html))
 check('a price change shows up immediately', priceChange.ok && repriced === true)
 
+console.log('\nLoad more')
+const bulkCat = (await api('/api/categories', { method: 'POST', token: ownerToken, body: { name: 'Bulk' } })).json?.doc
+const bulk = []
+for (let i = 1; i <= 22; i++) {
+  bulk.push(await createBook(ownerToken, { title: `Bulk Book ${String(i).padStart(2, '0')}`, authors: ['Bulk Author'], categories: [bulkCat?.id], publish: true }))
+}
+check('setup: 22 published books in one category', bulk.every((b) => b.ok), JSON.stringify(bulk.filter((b) => !b.ok).map((b) => b.json)))
+const titlesOn = (html) => new Set(html.match(/Bulk Book \d\d/g) ?? []).size
+const firstBatch = await eventually(async () => (await page('/books?category=bulk')).html.includes('22 books'))
+const bulkPage = await page('/books?category=bulk')
+check('a long list starts with 20 books', firstBatch === true && titlesOn(bulkPage.html) === 20, String(titlesOn(bulkPage.html)))
+check('the list says how many are shown', bulkPage.html.includes('Showing 20 of 22'))
+check('a load more link asks for 20 more', /href="\/books\?category=bulk&(amp;)?show=40"[^>]*>Load more books/.test(bulkPage.html))
+const bulkAll = await page('/books?category=bulk&show=40')
+check('loading more shows the rest and hides the link', titlesOn(bulkAll.html) === 22 && !bulkAll.html.includes('Load more books') && bulkAll.html.includes('Showing 22 of 22'))
+check('a list with extra books loaded is not indexed', /<meta name="robots" content="noindex/.test(bulkAll.html))
+const bulkOdd = await page('/books?category=bulk&show=21')
+check('show is rounded up to a full batch', titlesOn(bulkOdd.html) === 22)
+check('junk or huge show values fall back safely', [(await page('/books?show=abc')).status, (await page('/books?show=-5')).status, (await page('/books?show=99999999')).status].every((s) => s === 200))
+check('a short list has no load more link', !(await page('/books?q=beta')).html.includes('Load more books'))
+const bulkId = await page('/books?category=bulk', { locale: 'id' })
+check('load more is translated', bulkId.html.includes('Muat lebih banyak') && bulkId.html.includes('Menampilkan 20 dari 22'))
+
 summary()

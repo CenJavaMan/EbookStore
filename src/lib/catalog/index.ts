@@ -19,7 +19,10 @@ import { CATALOG_TAG } from './revalidate'
  * (see ./revalidate.ts) or one hour passes.
  */
 
-export const PAGE_SIZE = 24
+/** Books shown first, and added by each "load more" click. */
+export const PAGE_SIZE = 20
+/** Upper bound on how many books one request may ask for. */
+export const MAX_SHOWN = 200
 export const SORTS = ['newest', 'title'] as const
 export type CatalogSort = (typeof SORTS)[number]
 
