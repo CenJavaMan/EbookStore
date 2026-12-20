@@ -15,7 +15,8 @@
     "seed:demo": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/seed-demo.mjs",
     "deploy:build": "node scripts/deploy-build.mjs",
     "migrations:check": "node scripts/check-migrations.mjs",
-    "test:prod": "node scripts/run-tests.mjs --production"
+    "test:prod": "node scripts/run-tests.mjs --production",
+    "seed:demo:remote": "node scripts/seed-demo-remote.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1194.0",

@@ -127,7 +127,7 @@ const env = {
   NEXT_PUBLIC_SERVER_URL: BASE,
   NEXT_DIST_DIR: TEST_DIST_DIR,
   ...(PRODUCTION
-    ? { INITIAL_ADMIN_EMAIL: 'first-admin@example.test', PAYLOAD_SECRET: process.env.PAYLOAD_SECRET || 'production-rehearsal-secret-0123456789abcdef' }
+    ? { DEMO_MODE: 'true', INITIAL_ADMIN_EMAIL: 'first-admin@example.test', PAYLOAD_SECRET: process.env.PAYLOAD_SECRET || 'production-rehearsal-secret-0123456789abcdef' }
     : {}),
   ...(REAL_STORAGE
     ? {}

@@ -1,8 +1,10 @@
 import type { Metadata } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
 
+import { DemoBanner } from '@/components/store/demo-banner'
 import { SiteFooter } from '@/components/store/site-footer'
 import { SiteHeader } from '@/components/store/site-header'
+import { isDemoMode } from '@/lib/demo'
 import { getMessages } from '@/lib/i18n/server'
 
 import './globals.css'
@@ -18,6 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(serverURL),
     title: { default: t.siteName, template: `%s | ${t.siteName}` },
     description: t.siteDescription,
+    ...(isDemoMode() ? { robots: { index: false, follow: false } } : {}),
   }
 }
 
@@ -32,6 +35,7 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
         >
           {t.skipToContent}
         </a>
+        <DemoBanner t={t} />
         <SiteHeader locale={locale} t={t} />
         <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
           {children}

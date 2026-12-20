@@ -36,6 +36,7 @@ The first account created at `/admin` becomes the `superadmin`. Create it before
 |---------|--------------|
 | `npm run dev` / `build` / `start` | Next.js |
 | `npm run lint` | ESLint |
+| `npm run seed:demo:remote -- <url>` | Fill a running site (for example the Vercel demo) with the demo cookbooks through its API, using an owner login |
 | `npm run seed:demo` | Fill the **development** database with 12 demo cookbooks (idempotent; `-- --reset` first removes earlier demo content; refuses production and non-local storage) |
 | `npm run generate:types` | Regenerate `src/payload-types.ts` after changing collections |
 | `npm run generate:importmap` | Regenerate the Payload admin import map |

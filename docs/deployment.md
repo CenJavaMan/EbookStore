@@ -1,8 +1,13 @@
-# Deploying to Vercel
+# Deploying a demo to Vercel
 
+This guide sets up a **demo / test site**, not a real store: payments do not exist yet and the data can be reset.
 Target setup: **Vercel** (Next.js + Payload), **Neon** (PostgreSQL), **Cloudflare R2** (private file storage).
-Production URL used below: `https://cookshelf.vercel.app`. Everything that is secret is typed into the Vercel
-or Cloudflare dashboards by you. Never paste secrets into chat, commits or issues.
+URL used below: `https://cookshelf.vercel.app`. Everything secret is typed into the Vercel or Cloudflare dashboards by you.
+Never paste secrets into chat, commits or issues.
+
+The demo is public, so strangers can sign up. That is why `DEMO_MODE=true` shows a banner ("do not use a real password"),
+asks search engines not to index anything (robots.txt and `X-Robots-Tag`), and why the first-administrator
+safeguard (`INITIAL_ADMIN_EMAIL`) is still worth setting. See [Going to real production](#going-to-real-production) for what changes later.
 
 ## Read this first: upload size limit
 
@@ -20,9 +25,10 @@ needs a CORS rule on the bucket. Until then, upload only small files in producti
 
 ### 1. Cloudflare R2 (production bucket)
 
-Use a **separate** bucket from development, for example `cookshelf-prod`.
+For a demo you may reuse the R2 bucket and token you already have (it holds only test files). A separate bucket,
+for example `cookshelf-demo`, keeps things tidy and is required once real customers exist.
 
-1. R2 → Create bucket `cookshelf-prod`. Keep it private (do not enable public access or an r2.dev URL).
+1. R2 → Create bucket `cookshelf-demo`. Keep it private (do not enable public access or an r2.dev URL).
 2. R2 → Manage API tokens → Create token → **Object Read & Write**, limited to that bucket.
 3. Note the four values: account id endpoint (`https://<ACCOUNT_ID>.r2.cloudflarestorage.com`), bucket name,
    access key id, secret access key. Store them in your password manager.
@@ -56,9 +62,10 @@ Settings → Environment Variables. Mark the secrets as Sensitive.
 |------|-------|
 | `PAYLOAD_SECRET` | 64 random hex characters. Generate: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Changing it later logs everyone out. |
 | `NEXT_PUBLIC_SERVER_URL` | `https://cookshelf.vercel.app` (exact origin, https, no trailing slash). Set it **before** the first build. |
+| `DEMO_MODE` | `true` |
 | `INITIAL_ADMIN_EMAIL` | Your email. Only this address can create the first (superadmin) account. |
 | `S3_ENDPOINT` | `https://<ACCOUNT_ID>.r2.cloudflarestorage.com` |
-| `S3_BUCKET` | `cookshelf-prod` |
+| `S3_BUCKET` | `cookshelf-demo` (or the bucket you reuse) |
 | `S3_ACCESS_KEY_ID` | from the R2 token |
 | `S3_SECRET_ACCESS_KEY` | from the R2 token |
 | `S3_REGION` | `auto` |
@@ -73,7 +80,12 @@ Optional: `DATABASE_POOL_MAX` (default 10) if your database plan allows fewer co
 2. Open `https://cookshelf.vercel.app/admin`. Create the first account with **the email in
    `INITIAL_ADMIN_EMAIL`**. It becomes the superadmin. Do this immediately after the first deploy.
 3. Create the owner (the seller) in Admin → Users with role `owner`. There is exactly one owner.
-4. Add categories, then books: upload a cover and at least one PDF/EPUB (see the size limit above), then publish.
+4. Fill the shop with demo cookbooks from your own computer. This uses the owner login and the public API only, so no
+   database or storage credentials are needed locally:
+   `npm run seed:demo:remote -- https://cookshelf.vercel.app`
+   It asks for the owner email and a hidden password (or reads `SEED_EMAIL` and `SEED_PASSWORD`), creates 6 categories
+   and 12 invented cookbooks with generated covers, and can be run again safely. `-- --reset` removes the demo books first.
+   You can also add your own categories and books in the admin (see the size limit above).
 5. Check the storefront, sign up as a buyer in a private window, add a book to the cart.
 
 ## Everyday operations
@@ -91,6 +103,12 @@ Optional: `DATABASE_POOL_MAX` (default 10) if your database plan allows fewer co
 - **Rotating secrets:** change them in the provider dashboard first, then in Vercel, then redeploy.
 - **Custom domain later:** Vercel → Domains → add it, then change `NEXT_PUBLIC_SERVER_URL` to the new origin and redeploy.
   The CSRF and CORS allow-lists use exactly that value.
+
+## Going to real production
+
+When the site is meant for real customers: turn `DEMO_MODE` off (remove the variable), use a separate production database
+and R2 bucket and fresh secrets, attach your own domain and update `NEXT_PUBLIC_SERVER_URL`, add direct-to-R2 uploads,
+choose an email provider (verification and password reset) and a payment provider, and set up backups and monitoring.
 
 ## What is and is not in place
 

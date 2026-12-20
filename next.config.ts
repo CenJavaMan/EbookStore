@@ -11,6 +11,7 @@ const nextConfig: NextConfig = {
     localPatterns: [{ pathname: '/api/covers/file/**', search: '' }],
   },
   async headers() {
+    const demo = process.env.DEMO_MODE === 'true'
     return [
       {
         source: '/:path*',
@@ -20,6 +21,8 @@ const nextConfig: NextConfig = {
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=()' },
           { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
+          // Demo sites must never be indexed, including the API and admin.
+          ...(demo ? [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] : []),
         ],
       },
     ]

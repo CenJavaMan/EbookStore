@@ -31,6 +31,16 @@ for (const path of ['/', '/books', '/login', '/api/users/me', '/admin']) {
 }
 check('the server does not advertise its framework', !(await fetch(`${BASE}/`)).headers.get('x-powered-by'))
 
+// --- demo mode --------------------------------------------------------------------
+console.log('\nDemo mode')
+const demoHome = await new Session({ locale: 'en' }).get('/')
+check('the demo banner is shown', demoHome.html.includes('Demo store: payments are simulated'))
+check('the home page is noindex', /<meta name="robots" content="noindex, nofollow"/.test(demoHome.html))
+check('responses carry X-Robots-Tag', (await fetch(`${BASE}/api/users/me`)).headers.get('x-robots-tag') === 'noindex, nofollow')
+const demoRobots = await new Session().get('/robots.txt')
+check('robots.txt disallows everything and has no sitemap', /Disallow: \/\s*$/m.test(demoRobots.html) && !demoRobots.html.includes('Sitemap'))
+check('the Indonesian banner exists too', (await new Session({ locale: 'id' }).get('/')).html.includes('Toko demo'))
+
 // --- first administrator safeguard ----------------------------------------------
 console.log('\nFirst administrator safeguard')
 const intruder = await api('/api/users/first-register', { method: 'POST', body: mkUser('intruder') })
