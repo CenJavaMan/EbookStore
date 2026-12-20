@@ -76,7 +76,7 @@ const toImage = (size?: { url?: string | null; width?: number | null; height?: n
   return src && size?.width && size?.height ? { src, width: size.width, height: size.height } : null
 }
 
-const toCatalogBook = (doc: Book): CatalogBook => {
+export const toCatalogBook = (doc: Book): CatalogBook => {
   const cover = typeof doc.cover === 'object' && doc.cover ? (doc.cover as Cover) : null
   return {
     id: doc.id,
@@ -235,4 +235,24 @@ export function priceIn(
   if (exact) return { ...exact, exact: true }
   const other = prices[0]
   return other ? { ...other, exact: false } : null
+}
+
+/**
+ * Published books by id, in the order of `ids`. Not cached: the ids come from a visitor's own
+ * cart. Unknown, unpublished and duplicate ids are silently dropped.
+ */
+export async function listBooksByIds(ids: number[]): Promise<CatalogBook[]> {
+  const unique = [...new Set(ids)]
+  if (unique.length === 0) return []
+  const payload = await getPayload({ config })
+  const result = await payload.find({
+    collection: 'books',
+    where: { and: [published, { id: { in: unique } }] },
+    limit: unique.length,
+    pagination: false,
+    depth: 1,
+    overrideAccess: false,
+  })
+  const byId = new Map(result.docs.map((doc) => [doc.id, toCatalogBook(doc)]))
+  return unique.flatMap((id) => byId.get(id) ?? [])
 }

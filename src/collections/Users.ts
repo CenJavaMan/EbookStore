@@ -1,9 +1,12 @@
-import { APIError, type CollectionConfig, type PayloadRequest, type SelectFieldSingleValidation, type Where } from 'payload'
+import { APIError, type CollectionConfig, type PayloadRequest, type SelectFieldSingleValidation, ValidationError, type Where } from 'payload'
 
 import { canAccessAdminPanel, hasRole, isSuperadminField } from '../access/index.ts'
 import { isRole, ROLES } from '../access/roles.ts'
 
 const isProduction = process.env.NODE_ENV === 'production'
+
+const PASSWORD_MIN = 8
+const PASSWORD_MAX = 128 // long enough for passphrases, short enough to keep hashing cheap
 
 const validateRole: SelectFieldSingleValidation = async (value, { id, req }) => {
   if (!isRole(value)) return 'Role must be one of: superadmin, owner, buyer.'
@@ -74,6 +77,18 @@ export const Users: CollectionConfig = {
   },
   hooks: {
     beforeValidate: [
+      // Password policy. Applies to the storefront, the API and the admin alike.
+      async ({ data, req }) => {
+        const password = data?.password
+        if (typeof password === 'string' && (password.length < PASSWORD_MIN || password.length > PASSWORD_MAX)) {
+          throw new ValidationError({
+            collection: 'users',
+            errors: [{ message: `Password must be ${PASSWORD_MIN} to ${PASSWORD_MAX} characters.`, path: 'password' }],
+            req,
+          })
+        }
+        return data
+      },
       // Bootstrap: the very first account ever created becomes the superadmin.
       // The built-in /api/users/first-register endpoint runs with overrideAccess,
       // so field access alone cannot protect it. Create the superadmin before
@@ -101,6 +116,8 @@ export const Users: CollectionConfig = {
     beforeDelete: [
       // Never delete the last superadmin.
       async ({ id, req }) => {
+        // Cart rows reference the user and cannot be nulled by the database: remove them first.
+        await req.payload.delete({ collection: 'cart-items', where: { user: { equals: id } }, overrideAccess: true, req })
         const doc = await req.payload.findByID({
           collection: 'users',
           id,

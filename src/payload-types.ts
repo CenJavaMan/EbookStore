@@ -72,6 +72,7 @@ export interface Config {
     covers: Cover;
     books: Book;
     'book-files': BookFile;
+    'cart-items': CartItem;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -84,6 +85,7 @@ export interface Config {
     covers: CoversSelect<false> | CoversSelect<true>;
     books: BooksSelect<false> | BooksSelect<true>;
     'book-files': BookFilesSelect<false> | BookFilesSelect<true>;
+    'cart-items': CartItemsSelect<false> | CartItemsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -279,6 +281,17 @@ export interface BookFile {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "cart-items".
+ */
+export interface CartItem {
+  id: number;
+  user: number | User;
+  book: number | Book;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -320,6 +333,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'book-files';
         value: number | BookFile;
+      } | null)
+    | ({
+        relationTo: 'cart-items';
+        value: number | CartItem;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -498,6 +515,16 @@ export interface BookFilesSelect<T extends boolean = true> {
   filesize?: T;
   width?: T;
   height?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "cart-items_select".
+ */
+export interface CartItemsSelect<T extends boolean = true> {
+  user?: T;
+  book?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

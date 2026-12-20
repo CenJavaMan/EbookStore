@@ -92,6 +92,8 @@ export const Books: CollectionConfig = {
     beforeDelete: [
       // Files must go first: book_files.book is required and cannot be nulled by the database.
       async ({ id, req }) => {
+        // Remove the book from every cart first (cart rows cannot be nulled by the database).
+        await req.payload.delete({ collection: 'cart-items', where: { book: { equals: id } }, overrideAccess: true, req })
         await req.payload.delete({
           collection: 'book-files',
           where: { book: { equals: id } },

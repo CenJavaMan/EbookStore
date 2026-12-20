@@ -41,7 +41,7 @@ The first account created at `/admin` becomes the `superadmin`. Create it before
 | `npm run generate:importmap` | Regenerate the Payload admin import map |
 | `npm run storage:check` | Verify the S3 settings in `.env` (R2 or local): write, signed URL, bucket is private |
 | `npm test` | Run all black-box suites in a disposable environment |
-| `npm test -- storage` | Run one suite (`access`, `catalog`, `storage` or `storefront`) |
+| `npm test -- storage` | Run one suite (`access`, `catalog`, `storage`, `storefront` or `cart`) |
 | `npm test -- storage --real-storage` | Run the storage suite against the real bucket in `.env` (opt-in) |
 
 `npm test` needs `docker compose up -d`. It creates a throwaway database (`ebookstore_test`) and a throwaway bucket on the local S3 container, starts a server on port 3100, and removes everything afterwards. It never touches the development database, and it overrides `S3_*` so tests cannot reach Cloudflare R2 unless you pass `--real-storage`.
@@ -55,7 +55,8 @@ src/fields/        reusable Payload fields
 src/lib/           helpers (slugify, currency, storage config and signed URLs)
 src/lib/catalog/   cached, anonymous catalog queries and URL param parsing
 src/components/    shadcn/ui primitives (ui/) and storefront components (store/)
-src/actions/       server actions (language choice)
+src/actions/       server actions (language, auth, cart)
+src/lib/cart/      guest cookie and cart logic
 src/lib/i18n/      locales, interface text, language detection
 docs/              storage and operations notes
 scripts/           test runner and black-box test suites
@@ -70,6 +71,14 @@ scripts/           test runner and black-box test suites
 - Not yet: price sorting, dark mode toggle, cart and buying (next PRs).
 - Preview with data: `docker compose up -d`, point `.env` at the local S3 values, `npm run seed:demo`, `npm run dev`.
 
+## Accounts and cart
+
+- **Sign-up and login** at `/register` and `/login` (server actions; they also work without JavaScript). New accounts are always `buyer`: the role is never read from the form, and the `role` field is superadmin-only in the API as well. Passwords must be 8 to 128 characters (enforced for the storefront, the API and the admin). Wrong password, unknown email and a locked account all show the same message. Five failed attempts lock the account for 10 minutes.
+- **Public sign-up is refused until the administrator exists.** The very first account ever created becomes the superadmin, so create it at `/admin` before the site is reachable. (The REST endpoint `POST /api/users` has the same property while the users table is empty.)
+- **Sessions** use Payload's HttpOnly, SameSite=Lax cookie (2 hours). Cookie sessions are only accepted from the configured origin (`NEXT_PUBLIC_SERVER_URL`).
+- **Cart.** Guests: a `cart` cookie with book ids (max 50, validated on every read). Logged in: one `cart-items` row per (user, book) with a unique index, readable only by its owner. On login or sign-up the guest cart is merged into the account. A cart stores no prices; totals are computed from current prices in the display currency. A book without a price in that currency is flagged and not counted (the language switch changes the currency).
+- **Not yet:** email verification and password reset (they need an email provider, which is not chosen), checkout and orders (next PR), and rate limiting of sign-up by IP (needs the production proxy setup).
+
 ## Conventions and decisions
 
 - **English only** in code, data and UI. Multi-language comes later through i18n.
@@ -80,4 +89,4 @@ scripts/           test runner and black-box test suites
 
 ## Status
 
-Phase 1 (setup, auth, roles, catalog data, private storage) is complete: scaffold, users and roles, catalog collections, and private R2 storage with signed URLs. Phase 2 is in progress: catalog UI done; accounts and cart, orders and checkout, and the simulated payment adapter with webhooks are next.
+Phase 1 (setup, auth, roles, catalog data, private storage) is complete: scaffold, users and roles, catalog collections, and private R2 storage with signed URLs. Phase 2 is in progress: catalog UI and accounts with cart are done; orders and checkout, and the simulated payment adapter with webhooks are next.

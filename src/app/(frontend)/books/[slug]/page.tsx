@@ -4,12 +4,14 @@ import { notFound } from 'next/navigation'
 
 import { BookGrid } from '@/components/store/book-card'
 import { CoverImage } from '@/components/store/cover-image'
+import { addToCartAction } from '@/actions/cart'
 import { Price } from '@/components/store/price'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import { getBookBySlug, getRelatedBooks } from '@/lib/catalog'
 import { CURRENCY_DECIMALS } from '@/lib/currency'
-import { currencyFor, type Locale } from '@/lib/i18n'
+import { getCartBookIds } from '@/lib/cart'
+import { currencyFor, LOCALE_CURRENCY, LOCALE_NAMES, LOCALES, type Locale } from '@/lib/i18n'
 import { getMessages } from '@/lib/i18n/server'
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
@@ -50,7 +52,10 @@ export default async function BookPage({ params }: PageProps<'/books/[slug]'>) {
   if (!book) notFound()
   const currency = currencyFor(locale)
 
-  const related = await getRelatedBooks(book.id, book.categories[0]?.id ?? null)
+  const [related, cartIds] = await Promise.all([getRelatedBooks(book.id, book.categories[0]?.id ?? null), getCartBookIds()])
+  const inCart = cartIds.includes(book.id)
+  const canBuyHere = book.prices.some((p) => p.currency === currency)
+  const otherLocale = LOCALES.find((l) => book.prices.some((p) => p.currency === LOCALE_CURRENCY[l]))
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -116,6 +121,28 @@ export default async function BookPage({ params }: PageProps<'/books/[slug]'>) {
 
           <div className="flex flex-col gap-3 rounded-xl border p-5">
             <Price prices={book.prices} currency={currency} t={t} showNote className="text-2xl" />
+            {canBuyHere ? (
+              inCart ? (
+                <Link
+                  href="/cart"
+                  className="inline-flex h-11 items-center justify-center rounded-full border px-6 text-sm font-medium outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/60"
+                >
+                  {t.inCart} · {t.viewCart}
+                </Link>
+              ) : (
+                <form action={addToCartAction}>
+                  <input type="hidden" name="bookId" value={book.id} />
+                  <button
+                    type="submit"
+                    className="inline-flex h-11 w-full items-center justify-center rounded-full bg-primary px-6 text-sm font-medium text-primary-foreground outline-none transition-colors hover:bg-primary/85 focus-visible:ring-3 focus-visible:ring-ring/60 sm:w-auto"
+                  >
+                    {t.addToCart}
+                  </button>
+                </form>
+              )
+            ) : (
+              otherLocale && <p className="text-sm text-muted-foreground">{t.switchToBuy(LOCALE_NAMES[otherLocale], LOCALE_CURRENCY[otherLocale])}</p>
+            )}
             {book.formats.length > 0 && (
               <p className="flex items-center gap-2 text-sm text-muted-foreground">
                 {t.formatsIncluded}

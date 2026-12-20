@@ -62,7 +62,7 @@ async function emptyBucket() {
   } while (token)
 }
 
-const ALL_SUITES = ['access', 'catalog', 'storage', 'storefront']
+const ALL_SUITES = ['access', 'catalog', 'storage', 'storefront', 'cart']
 const requested = process.argv.slice(2).filter((arg) => ALL_SUITES.includes(arg))
 if (REAL_STORAGE && requested.some((suite) => suite !== 'storage')) {
   console.error('--real-storage only supports the storage suite.')
