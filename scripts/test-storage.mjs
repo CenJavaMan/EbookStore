@@ -9,7 +9,7 @@ import { HeadObjectCommand, S3Client } from '@aws-sdk/client-s3'
 import { bookFileKey, createBookFileUrl } from '../src/lib/storage/signed-url.ts'
 import { s3ClientConfig, BUCKET, COVERS_PREFIX } from '../src/lib/storage/config.ts'
 
-import { api, BASE, check, email, login, mkUser, pdfFile, png, summary, upload } from './lib/helpers.mjs'
+import { api, BASE, check, login, mkUser, pdfFile, png, summary, upload } from './lib/helpers.mjs'
 
 const s3 = new S3Client(s3ClientConfig)
 const objectExists = async (key) => {

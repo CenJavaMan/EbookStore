@@ -1,6 +1,7 @@
 import { ValidationError, type CollectionConfig } from 'payload'
 
 import { isStaff } from '../access/index.ts'
+import { revalidateCatalogAfterChange, revalidateCatalogAfterDelete } from '../lib/catalog/revalidate.ts'
 
 const MAX_COVER_BYTES = 5 * 1024 * 1024
 
@@ -31,6 +32,8 @@ export const Covers: CollectionConfig = {
     ],
   },
   hooks: {
+    afterChange: [revalidateCatalogAfterChange],
+    afterDelete: [revalidateCatalogAfterDelete],
     beforeValidate: [
       ({ data, req }) => {
         const size = req.file?.size

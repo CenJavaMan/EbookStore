@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 
 import { isStaff } from '../access/index.ts'
 import { slugField } from '../fields/slug.ts'
+import { revalidateCatalogAfterChange, revalidateCatalogAfterDelete } from '../lib/catalog/revalidate.ts'
 
 export const Categories: CollectionConfig = {
   slug: 'categories',
@@ -15,6 +16,10 @@ export const Categories: CollectionConfig = {
     create: isStaff,
     update: isStaff,
     delete: isStaff,
+  },
+  hooks: {
+    afterChange: [revalidateCatalogAfterChange],
+    afterDelete: [revalidateCatalogAfterDelete],
   },
   fields: [
     { name: 'name', type: 'text', required: true, unique: true, maxLength: 80 },

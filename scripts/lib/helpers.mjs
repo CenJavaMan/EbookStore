@@ -118,3 +118,32 @@ export const summary = () => {
   console.log(`\n${passed} passed, ${failed} failed`)
   process.exit(failed ? 1 : 0)
 }
+
+/**
+ * Creates a book through the API. With `publish: true` it also uploads a cover and a PDF,
+ * which is what the business rules require before a book can go live.
+ */
+export async function createBook(ownerToken, { publish = false, categories = [], ...data }) {
+  const book = await api('/api/books', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      description: 'A book used by the automated tests.',
+      authors: ['Test Author'],
+      prices: [{ currency: 'IDR', amount: 100000 }],
+      categories,
+      ...data,
+    },
+  })
+  const doc = book.json?.doc
+  if (!book.ok || !publish) return { ok: book.ok, doc, json: book.json }
+
+  const cover = await upload('covers', { alt: `Cover of ${data.title}` }, await png(), ownerToken)
+  const file = await upload('book-files', { book: doc.id }, pdfFile(`${doc.slug}.pdf`), ownerToken)
+  const live = await api(`/api/books/${doc.id}`, {
+    method: 'PATCH',
+    token: ownerToken,
+    body: { cover: cover.json?.doc?.id, status: 'published' },
+  })
+  return { ok: live.ok && file.ok && cover.ok, doc: live.json?.doc ?? doc, json: live.json, cover: cover.json?.doc }
+}

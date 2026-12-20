@@ -10,6 +10,7 @@ import {
 import { hasRole, isStaff } from '../access/index.ts'
 import { slugField } from '../fields/slug.ts'
 import { CURRENCIES, isCurrency } from '../lib/currency.ts'
+import { revalidateCatalogAfterChange, revalidateCatalogAfterDelete } from '../lib/catalog/revalidate.ts'
 
 const validateAmount: NumberFieldSingleValidation = (value) =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0
@@ -54,6 +55,8 @@ export const Books: CollectionConfig = {
     delete: isStaff,
   },
   hooks: {
+    afterChange: [revalidateCatalogAfterChange],
+    afterDelete: [revalidateCatalogAfterDelete],
     beforeChange: [
       // A book can only go live when it can actually be sold.
       async ({ data, originalDoc, req }) => {

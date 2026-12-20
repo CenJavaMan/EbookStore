@@ -15,6 +15,7 @@
  *   npm test -- access       run only scripts/test-access.mjs
  */
 import { execFileSync, spawn } from 'node:child_process'
+import { rmSync } from 'node:fs'
 import nextEnv from '@next/env'
 import {
   CreateBucketCommand,
@@ -30,6 +31,7 @@ const REAL_STORAGE = process.argv.includes('--real-storage')
 if (REAL_STORAGE) nextEnv.loadEnvConfig(process.cwd(), false, { info() {}, error: console.error })
 
 const PORT = 3100
+const TEST_DIST_DIR = '.next-test'
 const BASE = `http://localhost:${PORT}`
 const CONTAINER = 'ebookstore-postgres'
 const PG_USER = process.env.POSTGRES_USER || 'ebookstore'
@@ -60,7 +62,7 @@ async function emptyBucket() {
   } while (token)
 }
 
-const ALL_SUITES = ['access', 'catalog', 'storage']
+const ALL_SUITES = ['access', 'catalog', 'storage', 'storefront']
 const requested = process.argv.slice(2).filter((arg) => ALL_SUITES.includes(arg))
 if (REAL_STORAGE && requested.some((suite) => suite !== 'storage')) {
   console.error('--real-storage only supports the storage suite.')
@@ -114,6 +116,7 @@ const env = {
   ...process.env,
   DATABASE_URL: `postgresql://${PG_USER}:${PG_PASSWORD}@localhost:${PG_PORT}/${TEST_DB}`,
   NEXT_PUBLIC_SERVER_URL: BASE,
+  NEXT_DIST_DIR: TEST_DIST_DIR,
   ...(REAL_STORAGE
     ? {}
     : {
@@ -144,6 +147,8 @@ try {
     await emptyBucket()
   }
 
+  // Own build folder, wiped first: a stale data cache from an earlier run must not leak into this one.
+  rmSync(TEST_DIST_DIR, { recursive: true, force: true })
   server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'dev', '-p', String(PORT)], {
     env,
     stdio: 'ignore',
@@ -165,6 +170,7 @@ try {
   exitCode = 2
 } finally {
   killTree(server)
+  rmSync(TEST_DIST_DIR, { recursive: true, force: true })
   await new Promise((r) => setTimeout(r, 1500))
   try {
     psql('postgres', `DROP DATABASE IF EXISTS ${TEST_DB} WITH (FORCE)`)

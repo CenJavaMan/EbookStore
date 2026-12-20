@@ -2,6 +2,7 @@ import { APIError, ValidationError, type CollectionConfig, type Endpoint } from 
 
 import { canAccessBookFile } from '../access/downloads.ts'
 import { isStaff } from '../access/index.ts'
+import { revalidateCatalogAfterChange, revalidateCatalogAfterDelete } from '../lib/catalog/revalidate.ts'
 import { relationId } from '../lib/relation.ts'
 import { createBookFileUrl, type SignedUrlPurpose } from '../lib/storage/signed-url.ts'
 
@@ -86,6 +87,8 @@ export const BookFiles: CollectionConfig = {
   },
   endpoints: [downloadEndpoint],
   hooks: {
+    afterChange: [revalidateCatalogAfterChange],
+    afterDelete: [revalidateCatalogAfterDelete],
     beforeValidate: [
       // Derive the format from the detected file type and allow one file per format per book.
       async ({ data, originalDoc, req }) => {

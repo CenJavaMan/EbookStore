@@ -6,7 +6,7 @@
  */
 import { formatAmount } from '../src/lib/currency.ts'
 
-import { api, BASE, check, email, login, mkUser, pdfFile, epubFile, png, summary, upload } from './lib/helpers.mjs'
+import { api, BASE, check, login, mkUser, pdfFile, epubFile, png, summary, upload } from './lib/helpers.mjs'
 
 console.log(`Testing ${BASE}\n`)
 
