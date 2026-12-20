@@ -1,23 +1,67 @@
-import { APIError, ValidationError, type CollectionConfig } from 'payload'
+import { APIError, ValidationError, type CollectionConfig, type Endpoint } from 'payload'
 
+import { canAccessBookFile } from '../access/downloads.ts'
 import { isStaff } from '../access/index.ts'
-import { BOOK_FILES_DIR } from '../lib/paths.ts'
-
-const relationId = (value: unknown): number | string | undefined =>
-  typeof value === 'object' && value !== null ? (value as { id: number | string }).id : (value as number | string | undefined)
+import { relationId } from '../lib/relation.ts'
+import { createBookFileUrl, type SignedUrlPurpose } from '../lib/storage/signed-url.ts'
 
 const MIME_TO_FORMAT: Record<string, 'pdf' | 'epub'> = {
   'application/pdf': 'pdf',
   'application/epub+zip': 'epub',
 }
 
+const json = (body: unknown, status = 200) =>
+  Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
+
+/**
+ * GET /api/book-files/:id/download?purpose=download|read
+ *
+ * Returns a short-lived signed URL for the file. The server decides whether
+ * this user may have it (see canAccessBookFile) BEFORE any URL is minted.
+ * Missing files and files the user may not access answer identically (404) so
+ * ids cannot be probed.
+ */
+const downloadEndpoint: Endpoint = {
+  path: '/:id/download',
+  method: 'get',
+  handler: async (req) => {
+    if (!req.user) return json({ error: 'Authentication required.' }, 401)
+
+    const purpose = req.searchParams.get('purpose') ?? 'download'
+    if (purpose !== 'download' && purpose !== 'read') {
+      return json({ error: 'purpose must be "download" or "read".' }, 400)
+    }
+
+    const id = req.routeParams?.id
+    if (typeof id !== 'string' || !/^\d+$/.test(id)) return json({ error: 'File not found.' }, 404)
+
+    // Ownership is checked explicitly below, so the lookup itself bypasses collection access.
+    const file = await req.payload
+      .findByID({ collection: 'book-files', id, depth: 0, overrideAccess: true })
+      .catch(() => null)
+    const bookId = file ? relationId(file.book) : undefined
+    if (!file || bookId === undefined) return json({ error: 'File not found.' }, 404)
+
+    const allowed = await canAccessBookFile({ user: req.user, bookId, payload: req.payload })
+    if (!allowed) return json({ error: 'File not found.' }, 404)
+
+    const book = await req.payload
+      .findByID({ collection: 'books', id: bookId, depth: 0, overrideAccess: true })
+      .catch(() => null)
+    const downloadName = `${book?.slug ?? 'ebook'}.${file.format ?? 'bin'}`
+
+    const signed = await createBookFileUrl({ file, downloadName, purpose: purpose as SignedUrlPurpose })
+    return json({ ...signed, filename: downloadName })
+  },
+}
+
 /**
  * The actual ebook files (PDF and EPUB). One purchase unlocks both formats.
  *
- * SECURITY: read access is staff-only for now. Buyer access is granted in
- * phase 3 through entitlements (ownership checked on the server). These files
- * are never served statically, and PR4 moves them to a private R2 bucket
- * behind short-lived signed URLs.
+ * SECURITY: files live in a PRIVATE bucket. Collection read access is staff-only,
+ * and buyers receive files only through the download endpoint above, after an
+ * ownership check. Even Payload's own file route redirects to a 60 second signed
+ * URL (see payload.config.ts). Nothing is served statically.
  */
 export const BookFiles: CollectionConfig = {
   slug: 'book-files',
@@ -34,13 +78,13 @@ export const BookFiles: CollectionConfig = {
     delete: isStaff,
   },
   upload: {
-    staticDir: BOOK_FILES_DIR,
     mimeTypes: Object.keys(MIME_TO_FORMAT),
     // Not images: no resizing, cropping or thumbnails.
     focalPoint: false,
     crop: false,
     displayPreview: false,
   },
+  endpoints: [downloadEndpoint],
   hooks: {
     beforeValidate: [
       // Derive the format from the detected file type and allow one file per format per book.

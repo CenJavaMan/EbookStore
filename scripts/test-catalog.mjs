@@ -1,128 +1,12 @@
 /**
  * Black-box test for categories, books, covers and book files (PR3).
- * Needs an EMPTY users table (it bootstraps the superadmin) and throwaway
- * upload folders. Never run it against real data:
+ * Run through the test runner, which provides a disposable environment:
  *
- *   docker exec ebookstore-postgres psql -U ebookstore -d postgres -c "DROP DATABASE IF EXISTS ebookstore_test WITH (FORCE)"
- *   docker exec ebookstore-postgres psql -U ebookstore -d postgres -c "CREATE DATABASE ebookstore_test"
- *   DATABASE_URL=postgresql://ebookstore:ebookstore_dev_password@localhost:5432/ebookstore_test \
- *   NEXT_PUBLIC_SERVER_URL=http://localhost:3100 UPLOADS_DIR=$TMP/up PRIVATE_UPLOADS_DIR=$TMP/priv \
- *     npx next dev -p 3100
- *   node scripts/test-catalog.mjs http://localhost:3100
+ *   npm test -- catalog
  */
-import { crc32 } from 'node:zlib'
-
-import sharp from 'sharp'
-
 import { formatAmount } from '../src/lib/currency.ts'
 
-const BASE = process.argv[2] || 'http://localhost:3100'
-const PASSWORD = 'Test-password-123!'
-const run = Date.now()
-
-let failed = 0
-let passed = 0
-const check = (name, condition, detail = '') => {
-  if (condition) {
-    passed++
-    console.log(`  ok   ${name}`)
-  } else {
-    failed++
-    console.log(`  FAIL ${name} ${detail}`)
-  }
-}
-
-async function api(path, { method = 'GET', body, token, form } = {}) {
-  const headers = {}
-  if (token) headers.Authorization = `JWT ${token}`
-  if (!form) headers['Content-Type'] = 'application/json'
-  const res = await fetch(path.startsWith("http") ? path : `${BASE}${path}`, {
-    method,
-    headers,
-    body: form ?? (body ? JSON.stringify(body) : undefined),
-  })
-  const raw = Buffer.from(await res.arrayBuffer())
-  let json = null
-  try {
-    json = JSON.parse(raw.toString('utf8'))
-  } catch {}
-  return { status: res.status, ok: res.ok, json, raw }
-}
-
-const upload = (collection, data, file, token) => {
-  const form = new FormData()
-  form.append('_payload', JSON.stringify(data))
-  form.append('file', new Blob([file.buffer], { type: file.type }), file.name)
-  return api(`/api/${collection}`, { method: 'POST', form, token })
-}
-
-// --- sample files --------------------------------------------------------
-const pdfFile = (name = 'sample.pdf') => ({
-  name,
-  type: 'application/pdf',
-  buffer: Buffer.from(
-    '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\nxref\n0 1\n0000000000 65535 f \ntrailer<</Root 1 0 R/Size 4>>\nstartxref\n0\n%%EOF\n',
-  ),
-})
-
-/** Minimal valid EPUB container: a zip whose first entry is an uncompressed "mimetype". */
-function epubFile(name = 'sample.epub') {
-  const entries = [
-    ['mimetype', 'application/epub+zip'],
-    [
-      'META-INF/container.xml',
-      '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>',
-    ],
-  ]
-  const local = []
-  const central = []
-  let offset = 0
-  for (const [entryName, content] of entries) {
-    const nameBuf = Buffer.from(entryName)
-    const data = Buffer.from(content)
-    const crc = crc32(data)
-    const lh = Buffer.alloc(30)
-    lh.writeUInt32LE(0x04034b50, 0)
-    lh.writeUInt16LE(20, 4)
-    lh.writeUInt32LE(crc, 14)
-    lh.writeUInt32LE(data.length, 18)
-    lh.writeUInt32LE(data.length, 22)
-    lh.writeUInt16LE(nameBuf.length, 26)
-    local.push(lh, nameBuf, data)
-    const ch = Buffer.alloc(46)
-    ch.writeUInt32LE(0x02014b50, 0)
-    ch.writeUInt16LE(20, 4)
-    ch.writeUInt16LE(20, 6)
-    ch.writeUInt32LE(crc, 16)
-    ch.writeUInt32LE(data.length, 20)
-    ch.writeUInt32LE(data.length, 24)
-    ch.writeUInt16LE(nameBuf.length, 28)
-    ch.writeUInt32LE(offset, 42)
-    central.push(ch, nameBuf)
-    offset += 30 + nameBuf.length + data.length
-  }
-  const centralBuf = Buffer.concat(central)
-  const end = Buffer.alloc(22)
-  end.writeUInt32LE(0x06054b50, 0)
-  end.writeUInt16LE(entries.length, 8)
-  end.writeUInt16LE(entries.length, 10)
-  end.writeUInt32LE(centralBuf.length, 12)
-  end.writeUInt32LE(offset, 16)
-  return { name, type: 'application/epub+zip', buffer: Buffer.concat([...local, centralBuf, end]) }
-}
-
-const png = async (name = 'cover.png') => ({
-  name,
-  type: 'image/png',
-  buffer: await sharp({ create: { width: 1200, height: 1800, channels: 3, background: '#336699' } }).png().toBuffer(),
-})
-
-const email = (label) => `${label}-${run}@example.test`
-const mkUser = (label, extra = {}) => ({ email: email(label), password: PASSWORD, name: `Test ${label}`, ...extra })
-const login = async (label) => {
-  const r = await api('/api/users/login', { method: 'POST', body: { email: email(label), password: PASSWORD } })
-  return r.json?.token
-}
+import { api, BASE, check, email, login, mkUser, pdfFile, epubFile, png, summary, upload } from './lib/helpers.mjs'
 
 console.log(`Testing ${BASE}\n`)
 
@@ -243,8 +127,6 @@ const listAnon = await api('/api/book-files')
 check('guests cannot list book files', listAnon.status === 403 || (listAnon.json?.docs?.length ?? 0) === 0, String(listAnon.status))
 const listBuyer = await api('/api/book-files', { token: buyerToken })
 check('buyers cannot list book files', listBuyer.status === 403 || (listBuyer.json?.docs?.length ?? 0) === 0, String(listBuyer.status))
-const staticGuess = await api(`/private-uploads/book-files/${pdf.json?.doc?.filename}`)
-check('files are not reachable as static assets', staticGuess.status === 404, String(staticGuess.status))
 const bookNoLeak = await api(`/api/books/${b?.id}`, { token: ownerToken })
 check('book documents do not embed file URLs', !JSON.stringify(bookNoLeak.json).includes('book-files/file'))
 
@@ -275,5 +157,4 @@ check('owner can delete a book', delBook.ok, String(delBook.status))
 const orphan = await api(`/api/book-files/${draftFile.json?.doc?.id}`, { token: ownerToken })
 check('deleting a book removes its files', orphan.status === 404, String(orphan.status))
 
-console.log(`\n${passed} passed, ${failed} failed`)
-process.exit(failed ? 1 : 0)
+summary()

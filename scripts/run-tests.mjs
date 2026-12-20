@@ -1,19 +1,33 @@
 /**
  * Runs every black-box suite against a disposable environment:
  *  - a throwaway Postgres database (ebookstore_test) in the docker-compose container
- *  - throwaway upload folders under the OS temp dir
+ *  - a throwaway bucket (ebookstore-test) on the LOCAL S3 container, never on R2
  *  - a dev server on port 3100 started and stopped by this script
  *
- * It never touches the development database or the project's upload folders.
- * Requires `docker compose up -d` to be running.
+ * The S3_* settings are overridden explicitly, so a .env that points at
+ * Cloudflare R2 can never be touched by tests. Needs `docker compose up -d`.
  *
  *   npm test                 run all suites
+ *   npm test -- storage --real-storage
+ *                            run the storage suite against the S3_* settings in .env
+ *                            (Cloudflare R2). Opt-in. Never empties or deletes the bucket;
+ *                            the suite deletes the few objects it creates.
  *   npm test -- access       run only scripts/test-access.mjs
  */
 import { execFileSync, spawn } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
+import nextEnv from '@next/env'
+import {
+  CreateBucketCommand,
+  DeleteBucketCommand,
+  DeleteObjectsCommand,
+  ListObjectsV2Command,
+  S3Client,
+} from '@aws-sdk/client-s3'
+
+// Opt-in smoke test against the real bucket from .env. Local mode below owns and wipes its bucket;
+// real mode must never do that.
+const REAL_STORAGE = process.argv.includes('--real-storage')
+if (REAL_STORAGE) nextEnv.loadEnvConfig(process.cwd(), false, { info() {}, error: console.error })
 
 const PORT = 3100
 const BASE = `http://localhost:${PORT}`
@@ -22,10 +36,37 @@ const PG_USER = process.env.POSTGRES_USER || 'ebookstore'
 const PG_PASSWORD = process.env.POSTGRES_PASSWORD || 'ebookstore_dev_password'
 const PG_PORT = process.env.POSTGRES_PORT || '5432'
 const TEST_DB = 'ebookstore_test'
+const S3_ENDPOINT = `http://localhost:${process.env.S3_LOCAL_PORT || '8333'}`
+const S3_BUCKET = 'ebookstore-test'
+const S3_KEY = 'local-dev-access-key' // local container only, see docker/seaweedfs/s3.json
+const S3_SECRET = 'local-dev-secret-key'
 
-const ALL_SUITES = ['access', 'catalog']
+const s3 = new S3Client({
+  endpoint: S3_ENDPOINT,
+  region: 'auto',
+  forcePathStyle: true,
+  credentials: { accessKeyId: S3_KEY, secretAccessKey: S3_SECRET },
+})
+
+async function emptyBucket() {
+  if (REAL_STORAGE) return // defence in depth: never wipe a real bucket
+  let token
+  do {
+    const page = await s3.send(new ListObjectsV2Command({ Bucket: S3_BUCKET, ContinuationToken: token }))
+    if (page.Contents?.length) {
+      await s3.send(new DeleteObjectsCommand({ Bucket: S3_BUCKET, Delete: { Objects: page.Contents.map(({ Key }) => ({ Key })) } }))
+    }
+    token = page.IsTruncated ? page.NextContinuationToken : undefined
+  } while (token)
+}
+
+const ALL_SUITES = ['access', 'catalog', 'storage']
 const requested = process.argv.slice(2).filter((arg) => ALL_SUITES.includes(arg))
-const suites = requested.length ? requested : ALL_SUITES
+if (REAL_STORAGE && requested.some((suite) => suite !== 'storage')) {
+  console.error('--real-storage only supports the storage suite.')
+  process.exit(2)
+}
+const suites = REAL_STORAGE ? ['storage'] : requested.length ? requested : ALL_SUITES
 
 const psql = (db, sql) =>
   execFileSync('docker', ['exec', CONTAINER, 'psql', '-U', PG_USER, '-d', db, '-v', 'ON_ERROR_STOP=1', '-c', sql], {
@@ -69,13 +110,19 @@ async function waitForServer(child) {
   throw new Error('Dev server did not become ready in time.')
 }
 
-const uploadRoot = mkdtempSync(path.join(tmpdir(), 'ebookstore-test-'))
 const env = {
   ...process.env,
   DATABASE_URL: `postgresql://${PG_USER}:${PG_PASSWORD}@localhost:${PG_PORT}/${TEST_DB}`,
   NEXT_PUBLIC_SERVER_URL: BASE,
-  UPLOADS_DIR: path.join(uploadRoot, 'public'),
-  PRIVATE_UPLOADS_DIR: path.join(uploadRoot, 'private'),
+  ...(REAL_STORAGE
+    ? {}
+    : {
+        S3_ENDPOINT,
+        S3_BUCKET,
+        S3_ACCESS_KEY_ID: S3_KEY,
+        S3_SECRET_ACCESS_KEY: S3_SECRET,
+        S3_REGION: 'auto',
+      }),
 }
 
 let server
@@ -83,6 +130,19 @@ let exitCode = 1
 try {
   psql('postgres', `DROP DATABASE IF EXISTS ${TEST_DB} WITH (FORCE)`)
   psql('postgres', `CREATE DATABASE ${TEST_DB}`)
+  if (REAL_STORAGE) {
+    const host = new URL(env.S3_ENDPOINT || 'http://missing').host
+    console.log(`Using REAL storage: ${host}, bucket ${env.S3_BUCKET}. Objects created by the tests are deleted.`)
+  } else {
+    try {
+      await s3.send(new CreateBucketCommand({ Bucket: S3_BUCKET }))
+    } catch (error) {
+      if (!['BucketAlreadyOwnedByYou', 'BucketAlreadyExists'].includes(error?.name)) {
+        throw new Error(`Local S3 is not reachable at ${S3_ENDPOINT} (${error?.name}). Run: docker compose up -d`)
+      }
+    }
+    await emptyBucket()
+  }
 
   server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'dev', '-p', String(PORT)], {
     env,
@@ -94,6 +154,7 @@ try {
   exitCode = 0
   for (const suite of suites) {
     resetData()
+    await emptyBucket()
     console.log(`\n=== ${suite} ===`)
     const code = await runNode([`scripts/test-${suite}.mjs`, BASE], env)
     if (code !== 0) exitCode = code
@@ -108,6 +169,11 @@ try {
   try {
     psql('postgres', `DROP DATABASE IF EXISTS ${TEST_DB} WITH (FORCE)`)
   } catch {}
-  rmSync(uploadRoot, { recursive: true, force: true })
+  if (!REAL_STORAGE) {
+    try {
+      await emptyBucket()
+      await s3.send(new DeleteBucketCommand({ Bucket: S3_BUCKET }))
+    } catch {}
+  }
 }
 process.exit(exitCode)

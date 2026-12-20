@@ -17,5 +17,19 @@ services:
       timeout: 5s
       retries: 10
 
+  # Local S3 compatible storage for development and tests (stands in for Cloudflare R2).
+  # Local-only credentials live in docker/seaweedfs/s3.json. Never reuse them anywhere real.
+  s3:
+    image: chrislusf/seaweedfs:latest
+    container_name: ebookstore-s3
+    restart: unless-stopped
+    command: server -dir=/data -s3 -s3.config=/etc/seaweedfs/s3.json -s3.port=8333
+    ports:
+      - "${S3_LOCAL_PORT:-8333}:8333"
+    volumes:
+      - ebookstore_s3data:/data
+      - ./docker/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+
 volumes:
   ebookstore_pgdata:
+  ebookstore_s3data:

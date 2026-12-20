@@ -1,7 +1,6 @@
 import { ValidationError, type CollectionConfig } from 'payload'
 
 import { isStaff } from '../access/index.ts'
-import { COVERS_DIR } from '../lib/paths.ts'
 
 const MAX_COVER_BYTES = 5 * 1024 * 1024
 
@@ -21,7 +20,6 @@ export const Covers: CollectionConfig = {
     delete: isStaff,
   },
   upload: {
-    staticDir: COVERS_DIR,
     mimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
     focalPoint: false,
     crop: false,

@@ -176,6 +176,8 @@ export interface Cover {
    * Short description for screen readers, e.g. the book title.
    */
   alt: string;
+  prefix?: string | null;
+  _objectKey?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -263,6 +265,8 @@ export interface BookFile {
    * Detected automatically from the uploaded file.
    */
   format?: ('pdf' | 'epub') | null;
+  prefix?: string | null;
+  _objectKey?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -401,6 +405,8 @@ export interface CategoriesSelect<T extends boolean = true> {
  */
 export interface CoversSelect<T extends boolean = true> {
   alt?: T;
+  prefix?: T;
+  _objectKey?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
@@ -481,6 +487,8 @@ export interface BooksSelect<T extends boolean = true> {
 export interface BookFilesSelect<T extends boolean = true> {
   book?: T;
   format?: T;
+  prefix?: T;
+  _objectKey?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;

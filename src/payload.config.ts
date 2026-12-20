@@ -5,11 +5,22 @@ import { buildConfig } from 'payload'
 import { fileURLToPath } from 'url'
 import sharp from 'sharp'
 
+import { s3Storage } from '@payloadcms/storage-s3'
+
 import { BookFiles } from './collections/BookFiles.ts'
 import { Books } from './collections/Books.ts'
 import { Categories } from './collections/Categories.ts'
 import { Covers } from './collections/Covers.ts'
 import { Users } from './collections/Users.ts'
+import {
+  assertStorageConfigured,
+  BOOK_FILES_PREFIX,
+  BUCKET,
+  COVERS_PREFIX,
+  s3ClientConfig,
+} from './lib/storage/config.ts'
+
+assertStorageConfigured()
 
 const serverURL = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'
 
@@ -44,5 +55,17 @@ export default buildConfig({
     },
   }),
   sharp,
-  plugins: [],
+  plugins: [
+    // All uploads live in a PRIVATE S3 compatible bucket (Cloudflare R2 in production).
+    s3Storage({
+      bucket: BUCKET,
+      config: s3ClientConfig,
+      collections: {
+        // Public images, streamed through Payload (public read access) and cached by next/image.
+        covers: { prefix: COVERS_PREFIX },
+        // Ebooks: Payload's file route answers with a 60 second signed URL, and only after access.read passes.
+        'book-files': { prefix: BOOK_FILES_PREFIX, signedDownloads: { expiresIn: 60 } },
+      },
+    }),
+  ],
 })
