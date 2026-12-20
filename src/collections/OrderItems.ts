@@ -10,7 +10,8 @@ import { hasRole } from '../access/index.ts'
 export const OrderItems: CollectionConfig = {
   slug: 'order-items',
   admin: {
-    group: 'Sales',
+    group: 'Technical',
+    description: 'The books on each order, with the title and price frozen at checkout. You normally read these inside the order.',
     useAsTitle: 'title',
     defaultColumns: ['title', 'order', 'unitAmount'],
   },

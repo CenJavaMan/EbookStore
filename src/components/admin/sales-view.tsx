@@ -7,7 +7,7 @@ import { CURRENCIES, formatAmount, type Currency } from '@/lib/currency'
 import { getSalesReport, type CurrencyTotals, type SalesReport, type SeriesPoint } from '@/lib/reports'
 import { PRESETS, REPORT_TIME_ZONE, resolvePeriod, type Period } from '@/lib/reports/period'
 
-import { SalesStyles } from './sales-styles'
+import { AdminStyles } from './admin-styles'
 
 const PRESET_LABELS: Record<(typeof PRESETS)[number], string> = { '7d': 'Last 7 days', '30d': 'Last 30 days', '90d': 'Last 90 days', all: 'All time' }
 
@@ -84,7 +84,7 @@ export async function SalesView({ initPageResult, params, searchParams }: AdminV
 
   return (
     <DefaultTemplate i18n={req.i18n} locale={locale} params={params} payload={req.payload} permissions={permissions} searchParams={searchParams} user={user || undefined} visibleEntities={visibleEntities}>
-      <SalesStyles />
+      <AdminStyles />
       <Gutter>
         <div className="cs-sales">
           <header className="cs-head">

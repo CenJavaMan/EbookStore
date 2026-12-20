@@ -39,6 +39,8 @@ export default buildConfig({
     importMap: {
       baseDir: path.resolve(dirname),
     },
+    // Times are shown in Jakarta time by our own cells; this keeps the remaining dates compact.
+    dateFormat: 'dd MMM yyyy, HH:mm',
     meta: {
       titleSuffix: '- Cookshelf',
       icons: [{ rel: 'icon', type: 'image/svg+xml', url: '/icon.svg' }],
@@ -48,9 +50,10 @@ export default buildConfig({
         Logo: '/components/brand/admin-graphics#AdminLogo',
         Icon: '/components/brand/admin-graphics#AdminIcon',
       },
-      // Sales dashboard for the owner: a link in the navigation, a 30 day summary on the home page, and a full report.
-      afterNavLinks: ['/components/admin/sales-nav-link#SalesNavLink'],
-      beforeDashboard: ['/components/admin/sales-glance#SalesGlance'],
+      // Sales dashboard for the owner: shortcuts in the navigation, an owner home page, and a full report.
+      beforeNavLinks: ['/components/admin/nav-shortcuts#NavShortcuts'],
+      beforeDashboard: ['/components/admin/owner-home#OwnerHome'],
+      beforeLogin: ['/components/admin/login-note#LoginNote'],
       views: {
         sales: { Component: '/components/admin/sales-view#SalesView', path: '/sales', meta: { title: 'Sales' } },
       },
@@ -60,7 +63,10 @@ export default buildConfig({
   // Cookie-authenticated requests are only accepted from our own origin.
   cors: [serverURL],
   csrf: [serverURL],
-  collections: [Users, Categories, Covers, Books, BookFiles, CartItems, Orders, OrderItems, Entitlements, Payments, PaymentEvents],
+  // The admin menu groups follow this order: Catalog, Sales, Accounts, Technical.
+  // Keep CartItems before Entitlements: Payload numbers same-named indexes (user_book_idx) by collection order,
+  // so swapping them would rename two unique indexes and need a pointless migration.
+  collections: [Books, Categories, Covers, BookFiles, CartItems, Orders, Payments, Entitlements, Users, OrderItems, PaymentEvents],
   upload: {
     // Safety cap for any single upload. Raise it if you sell very large ebooks.
     limits: { fileSize: 200 * 1024 * 1024 },

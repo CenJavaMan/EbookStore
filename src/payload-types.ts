@@ -67,16 +67,16 @@ export interface Config {
   };
   blocks: {};
   collections: {
-    users: User;
+    books: Book;
     categories: Category;
     covers: Cover;
-    books: Book;
     'book-files': BookFile;
     'cart-items': CartItem;
     orders: Order;
-    'order-items': OrderItem;
-    entitlements: Entitlement;
     payments: Payment;
+    entitlements: Entitlement;
+    users: User;
+    'order-items': OrderItem;
     'payment-events': PaymentEvent;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -89,16 +89,16 @@ export interface Config {
     };
   };
   collectionsSelect: {
-    users: UsersSelect<false> | UsersSelect<true>;
+    books: BooksSelect<false> | BooksSelect<true>;
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
     covers: CoversSelect<false> | CoversSelect<true>;
-    books: BooksSelect<false> | BooksSelect<true>;
     'book-files': BookFilesSelect<false> | BookFilesSelect<true>;
     'cart-items': CartItemsSelect<false> | CartItemsSelect<true>;
     orders: OrdersSelect<false> | OrdersSelect<true>;
-    'order-items': OrderItemsSelect<false> | OrderItemsSelect<true>;
-    entitlements: EntitlementsSelect<false> | EntitlementsSelect<true>;
     payments: PaymentsSelect<false> | PaymentsSelect<true>;
+    entitlements: EntitlementsSelect<false> | EntitlementsSelect<true>;
+    users: UsersSelect<false> | UsersSelect<true>;
+    'order-items': OrderItemsSelect<false> | OrderItemsSelect<true>;
     'payment-events': PaymentEventsSelect<false> | PaymentEventsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -140,34 +140,48 @@ export interface UserAuthOperations {
   };
 }
 /**
+ * Your catalog. A book needs a cover and at least one ebook file (PDF or EPUB) before it can be published.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "users".
+ * via the `definition` "books".
  */
-export interface User {
+export interface Book {
   id: number;
-  name: string;
-  role: 'superadmin' | 'owner' | 'buyer';
+  title: string;
+  /**
+   * URL identifier. Generated from the title or name when left empty.
+   */
+  slug: string;
+  authors: string[];
+  description: string;
+  /**
+   * One price per currency, set explicitly (no automatic conversion). IDR in whole rupiah (149000 = Rp149.000), USD in cents (999 = $9.99). The preview below shows what customers will see.
+   */
+  prices: {
+    currency: 'IDR' | 'USD';
+    amount: number;
+    id?: string | null;
+  }[];
+  categories?: (number | Category)[] | null;
+  cover?: (number | null) | Cover;
+  /**
+   * ISO 639-1 code, e.g. en
+   */
+  language: string;
+  pageCount?: number | null;
+  publisher?: string | null;
+  /**
+   * Hyphens and spaces are removed automatically.
+   */
+  isbn?: string | null;
+  status: 'draft' | 'published';
+  publishedAt?: string | null;
   updatedAt: string;
   createdAt: string;
-  email: string;
-  resetPasswordToken?: string | null;
-  resetPasswordExpiration?: string | null;
-  salt?: string | null;
-  hash?: string | null;
-  resetPasswordRequestedAt?: string | null;
-  loginAttempts?: number | null;
-  lockUntil?: string | null;
-  sessions?:
-    | {
-        id: string;
-        createdAt?: string | null;
-        expiresAt: string;
-      }[]
-    | null;
-  password?: string | null;
-  collection: 'users';
 }
 /**
+ * Groups books on the storefront (for example Baking or Indonesian Cuisine). Customers can filter by category.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "categories".
  */
@@ -183,6 +197,8 @@ export interface Category {
   createdAt: string;
 }
 /**
+ * Cover images. Upload one here, then pick it on the book. Portrait 2:3 (for example 1200 x 1800) looks best.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "covers".
  */
@@ -233,44 +249,8 @@ export interface Cover {
   };
 }
 /**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "books".
- */
-export interface Book {
-  id: number;
-  title: string;
-  /**
-   * URL identifier. Generated from the title or name when left empty.
-   */
-  slug: string;
-  authors: string[];
-  description: string;
-  /**
-   * One price per currency, set explicitly (no automatic conversion). IDR in whole rupiah (149000 = Rp149.000), USD in cents (999 = $9.99).
-   */
-  prices: {
-    currency: 'IDR' | 'USD';
-    amount: number;
-    id?: string | null;
-  }[];
-  categories?: (number | Category)[] | null;
-  cover?: (number | null) | Cover;
-  /**
-   * ISO 639-1 code, e.g. en
-   */
-  language: string;
-  pageCount?: number | null;
-  publisher?: string | null;
-  /**
-   * Hyphens and spaces are removed automatically.
-   */
-  isbn?: string | null;
-  status: 'draft' | 'published';
-  publishedAt?: string | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
+ * The ebook files customers receive. Choose the book, then upload one PDF and/or one EPUB. One purchase gives access to both formats.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "book-files".
  */
@@ -294,6 +274,8 @@ export interface BookFile {
   height?: number | null;
 }
 /**
+ * Books customers have added to their carts but not bought yet. Visible to administrators only.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "cart-items".
  */
@@ -305,6 +287,38 @@ export interface CartItem {
   createdAt: string;
 }
 /**
+ * Customers and staff. Customers register themselves on the storefront; only an administrator can create staff accounts.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "users".
+ */
+export interface User {
+  id: number;
+  name: string;
+  role: 'superadmin' | 'owner' | 'buyer';
+  createdAt: string;
+  updatedAt: string;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
+    | {
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
+      }[]
+    | null;
+  password?: string | null;
+  collection: 'users';
+}
+/**
+ * Created at checkout and updated automatically when the payment provider reports a payment. Orders cannot be edited here; refunds are made at the provider.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "orders".
  */
@@ -315,20 +329,22 @@ export interface Order {
   status: 'pending' | 'paid' | 'expired' | 'cancelled' | 'failed' | 'refunded';
   currency: 'IDR' | 'USD';
   /**
-   * IDR: whole rupiah. USD: cents.
+   * In the order's currency, as stored: whole rupiah for IDR, cents for USD.
    */
   total: number;
   expiresAt: string;
   paidAt?: string | null;
+  createdAt: string;
   items?: {
     docs?: (number | OrderItem)[];
     hasNextPage?: boolean;
     totalDocs?: number;
   };
   updatedAt: string;
-  createdAt: string;
 }
 /**
+ * The books on each order, with the title and price frozen at checkout. You normally read these inside the order.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "order-items".
  */
@@ -342,21 +358,6 @@ export interface OrderItem {
    * In the currency of the order. IDR: whole rupiah. USD: cents.
    */
   unitAmount: number;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "entitlements".
- */
-export interface Entitlement {
-  id: number;
-  user: number | User;
-  book: number | Book;
-  order: number | Order;
-  status: 'active' | 'revoked';
-  grantedAt: string;
-  revokedAt?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -379,12 +380,31 @@ export interface Payment {
    */
   redirectUrl?: string | null;
   amount: number;
+  createdAt: string;
   currency: 'IDR' | 'USD';
   status: 'pending' | 'succeeded' | 'failed' | 'expired' | 'refunded' | 'late';
+  updatedAt: string;
+}
+/**
+ * Which books each customer owns. Created automatically when an order is paid and revoked on refund, so there is nothing to edit by hand.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "entitlements".
+ */
+export interface Entitlement {
+  id: number;
+  user: number | User;
+  book: number | Book;
+  order: number | Order;
+  status: 'active' | 'revoked';
+  grantedAt: string;
+  revokedAt?: string | null;
   updatedAt: string;
   createdAt: string;
 }
 /**
+ * Every verified message from the payment provider, kept once. Useful to find out what happened to a payment.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payment-events".
  */
@@ -427,8 +447,8 @@ export interface PayloadLockedDocument {
   id: number;
   document?:
     | ({
-        relationTo: 'users';
-        value: number | User;
+        relationTo: 'books';
+        value: number | Book;
       } | null)
     | ({
         relationTo: 'categories';
@@ -437,10 +457,6 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'covers';
         value: number | Cover;
-      } | null)
-    | ({
-        relationTo: 'books';
-        value: number | Book;
       } | null)
     | ({
         relationTo: 'book-files';
@@ -455,16 +471,20 @@ export interface PayloadLockedDocument {
         value: number | Order;
       } | null)
     | ({
-        relationTo: 'order-items';
-        value: number | OrderItem;
+        relationTo: 'payments';
+        value: number | Payment;
       } | null)
     | ({
         relationTo: 'entitlements';
         value: number | Entitlement;
       } | null)
     | ({
-        relationTo: 'payments';
-        value: number | Payment;
+        relationTo: 'users';
+        value: number | User;
+      } | null)
+    | ({
+        relationTo: 'order-items';
+        value: number | OrderItem;
       } | null)
     | ({
         relationTo: 'payment-events';
@@ -514,28 +534,30 @@ export interface PayloadMigration {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "users_select".
+ * via the `definition` "books_select".
  */
-export interface UsersSelect<T extends boolean = true> {
-  name?: T;
-  role?: T;
-  updatedAt?: T;
-  createdAt?: T;
-  email?: T;
-  resetPasswordToken?: T;
-  resetPasswordExpiration?: T;
-  salt?: T;
-  hash?: T;
-  resetPasswordRequestedAt?: T;
-  loginAttempts?: T;
-  lockUntil?: T;
-  sessions?:
+export interface BooksSelect<T extends boolean = true> {
+  title?: T;
+  slug?: T;
+  authors?: T;
+  description?: T;
+  prices?:
     | T
     | {
+        currency?: T;
+        amount?: T;
         id?: T;
-        createdAt?: T;
-        expiresAt?: T;
       };
+  categories?: T;
+  cover?: T;
+  language?: T;
+  pageCount?: T;
+  publisher?: T;
+  isbn?: T;
+  status?: T;
+  publishedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -604,33 +626,6 @@ export interface CoversSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "books_select".
- */
-export interface BooksSelect<T extends boolean = true> {
-  title?: T;
-  slug?: T;
-  authors?: T;
-  description?: T;
-  prices?:
-    | T
-    | {
-        currency?: T;
-        amount?: T;
-        id?: T;
-      };
-  categories?: T;
-  cover?: T;
-  language?: T;
-  pageCount?: T;
-  publisher?: T;
-  isbn?: T;
-  status?: T;
-  publishedAt?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "book-files_select".
  */
 export interface BookFilesSelect<T extends boolean = true> {
@@ -670,22 +665,24 @@ export interface OrdersSelect<T extends boolean = true> {
   total?: T;
   expiresAt?: T;
   paidAt?: T;
+  createdAt?: T;
   items?: T;
   updatedAt?: T;
-  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "order-items_select".
+ * via the `definition` "payments_select".
  */
-export interface OrderItemsSelect<T extends boolean = true> {
+export interface PaymentsSelect<T extends boolean = true> {
   order?: T;
-  book?: T;
-  title?: T;
-  authors?: T;
-  unitAmount?: T;
-  updatedAt?: T;
+  provider?: T;
+  reference?: T;
+  redirectUrl?: T;
+  amount?: T;
   createdAt?: T;
+  currency?: T;
+  status?: T;
+  updatedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -703,16 +700,39 @@ export interface EntitlementsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "payments_select".
+ * via the `definition` "users_select".
  */
-export interface PaymentsSelect<T extends boolean = true> {
+export interface UsersSelect<T extends boolean = true> {
+  name?: T;
+  role?: T;
+  createdAt?: T;
+  updatedAt?: T;
+  email?: T;
+  resetPasswordToken?: T;
+  resetPasswordExpiration?: T;
+  salt?: T;
+  hash?: T;
+  resetPasswordRequestedAt?: T;
+  loginAttempts?: T;
+  lockUntil?: T;
+  sessions?:
+    | T
+    | {
+        id?: T;
+        createdAt?: T;
+        expiresAt?: T;
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "order-items_select".
+ */
+export interface OrderItemsSelect<T extends boolean = true> {
   order?: T;
-  provider?: T;
-  reference?: T;
-  redirectUrl?: T;
-  amount?: T;
-  currency?: T;
-  status?: T;
+  book?: T;
+  title?: T;
+  authors?: T;
+  unitAmount?: T;
   updatedAt?: T;
   createdAt?: T;
 }

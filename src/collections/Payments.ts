@@ -3,6 +3,7 @@ import { APIError, type CollectionConfig } from 'payload'
 import { isStaff } from '../access/index.ts'
 import { CURRENCIES } from '../lib/currency.ts'
 import { PAYMENT_STATUSES, PAYMENT_TRANSITIONS, type PaymentStatus } from '../lib/payments/constants.ts'
+import { cell, timestampField, titleCase } from '../fields/admin-cells.ts'
 
 const isStatus = (value: unknown): value is PaymentStatus => typeof value === 'string' && (PAYMENT_STATUSES as readonly string[]).includes(value)
 
@@ -16,7 +17,7 @@ export const Payments: CollectionConfig = {
   admin: {
     group: 'Sales',
     useAsTitle: 'reference',
-    defaultColumns: ['reference', 'order', 'provider', 'status', 'amount', 'currency', 'createdAt'],
+    defaultColumns: ['reference', 'order', 'status', 'amount', 'createdAt'],
     description: 'Status "late" means money arrived after the order was closed. Refund it at the provider.',
   },
   indexes: [{ fields: ['provider', 'reference'], unique: true }],
@@ -58,7 +59,8 @@ export const Payments: CollectionConfig = {
     { name: 'provider', type: 'text', required: true },
     { name: 'reference', type: 'text', required: true, admin: { description: 'The provider\'s id for this payment.' } },
     { name: 'redirectUrl', type: 'text', admin: { description: 'Where the buyer pays. Kept so a second click opens the same payment.' } },
-    { name: 'amount', type: 'number', required: true, min: 0 },
+    { name: 'amount', type: 'number', required: true, min: 0, admin: { components: { Cell: cell('MoneyCell') } } },
+    timestampField('createdAt', 'Created'),
     { name: 'currency', type: 'select', required: true, options: CURRENCIES.map((value) => ({ label: value, value })) },
     {
       name: 'status',
@@ -66,7 +68,8 @@ export const Payments: CollectionConfig = {
       required: true,
       defaultValue: 'pending',
       index: true,
-      options: PAYMENT_STATUSES.map((value) => ({ label: value, value })),
+      options: PAYMENT_STATUSES.map((value) => ({ label: titleCase(value), value })),
+      admin: { components: { Cell: cell('StatusCell') } },
     },
   ],
 }

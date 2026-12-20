@@ -16,7 +16,8 @@ import { MAX_CART_ITEMS } from '../lib/cart/limits.ts'
 export const CartItems: CollectionConfig = {
   slug: 'cart-items',
   admin: {
-    group: 'Accounts',
+    group: 'Sales',
+    description: 'Books customers have added to their carts but not bought yet. Visible to administrators only.',
     defaultColumns: ['user', 'book', 'createdAt'],
     // Carts are private. Only a superadmin has any reason to look at them.
     hidden: ({ user }) => !hasRole(user as { role?: Role | null } | undefined, 'superadmin'),

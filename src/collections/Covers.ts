@@ -12,6 +12,7 @@ export const Covers: CollectionConfig = {
     group: 'Catalog',
     useAsTitle: 'alt',
     defaultColumns: ['alt', 'filename', 'updatedAt'],
+    description: 'Cover images. Upload one here, then pick it on the book. Portrait 2:3 (for example 1200 x 1800) looks best.',
   },
   access: {
     // Covers are marketing images and are shown to guests.

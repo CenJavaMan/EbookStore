@@ -10,6 +10,7 @@ export const Categories: CollectionConfig = {
     group: 'Catalog',
     useAsTitle: 'name',
     defaultColumns: ['name', 'slug', 'updatedAt'],
+    description: 'Groups books on the storefront (for example Baking or Indonesian Cuisine). Customers can filter by category.',
   },
   access: {
     read: () => true, // public: used by the storefront filters

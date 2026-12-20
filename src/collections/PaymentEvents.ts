@@ -10,7 +10,8 @@ import { isStaff } from '../access/index.ts'
 export const PaymentEvents: CollectionConfig = {
   slug: 'payment-events',
   admin: {
-    group: 'Sales',
+    group: 'Technical',
+    description: 'Every verified message from the payment provider, kept once. Useful to find out what happened to a payment.',
     useAsTitle: 'eventId',
     defaultColumns: ['eventId', 'type', 'reference', 'outcome', 'createdAt'],
   },

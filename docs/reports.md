@@ -2,7 +2,7 @@
 
 For the store owner and administrators, inside the admin panel (buyers cannot open the panel).
 
-- **Admin home**: a "Last 30 days" summary (net revenue per currency, paid orders, new customers, orders waiting for payment).
+- **Admin home**: a "Last 30 days" summary (see [admin.md](admin.md)).
 - **Admin menu, "Sales report"** (`/admin/sales`): the full report.
 - **Download CSV** on that page (`/reports/sales.csv`): one row per book sold, for your accountant.
 
@@ -28,8 +28,8 @@ last 30 days instead of failing. The chart is per day up to about three months a
 - `src/lib/reports/period.ts`: period rules (pure, unit tested).
 - `src/lib/reports/index.ts`: parameterised SQL aggregates (`count`, `sum`, `group by`) run in the database, so
   the page stays fast with many orders. No order data is paged through in JavaScript.
-- `src/components/admin/*`: the Payload admin view (`admin.components.views.sales`), the menu link and the home
-  summary. The chart is plain SVG rendered on the server (no chart library). Styles use Payload's own CSS variables,
+- `src/components/admin/sales-view.tsx`: the Payload admin view (`admin.components.views.sales`); the menu link and
+  the home summary are described in [admin.md](admin.md). The chart is plain SVG rendered on the server (no chart library). Styles use Payload's own CSS variables,
   so the admin's light and dark themes both work.
 - `src/app/(frontend)/reports/sales.csv/route.ts`: the CSV.
 

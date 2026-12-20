@@ -1,0 +1,166 @@
+/*
+ * Cookshelf theme for the Payload admin panel.
+ * Payload builds its whole palette from the --color-base-* scale (and the elevation, success, error and warning
+ * variables derived from it), so replacing the scale re-colours light AND dark mode in one place. Our rules sit
+ * outside Payload's CSS layer, so they win without !important.
+ */
+:root {
+  /* Warm paper (light) to brown ink; dark mode reads the same scale in reverse. */
+--color-base-0: rgb(255, 253, 248);
+  --color-base-50: rgb(251, 246, 236);
+  --color-base-100: rgb(246, 238, 224);
+  --color-base-150: rgb(235, 225, 208);
+  --color-base-200: rgb(223, 212, 193);
+  --color-base-250: rgb(212, 198, 177);
+  --color-base-300: rgb(200, 185, 161);
+  --color-base-350: rgb(183, 168, 145);
+  --color-base-400: rgb(167, 151, 128);
+  --color-base-450: rgb(150, 134, 112);
+  --color-base-500: rgb(133, 117, 95);
+  --color-base-550: rgb(121, 105, 86);
+  --color-base-600: rgb(109, 94, 77);
+  --color-base-650: rgb(96, 82, 67);
+  --color-base-700: rgb(84, 70, 58);
+  --color-base-750: rgb(71, 59, 49);
+  --color-base-800: rgb(58, 47, 39);
+  --color-base-850: rgb(47, 38, 31);
+  --color-base-900: rgb(36, 28, 23);
+  --color-base-950: rgb(25, 19, 15);
+  --color-base-1000: rgb(15, 11, 8);
+
+  /* "Success" is green here (Payload's default is blue). Used for paid, active and published states. */
+--color-success-50: rgb(238, 247, 240);
+  --color-success-100: rgb(218, 238, 224);
+  --color-success-150: rgb(199, 229, 208);
+  --color-success-200: rgb(179, 219, 192);
+  --color-success-250: rgb(160, 210, 176);
+  --color-success-300: rgb(140, 201, 160);
+  --color-success-350: rgb(120, 185, 142);
+  --color-success-400: rgb(100, 170, 124);
+  --color-success-450: rgb(79, 154, 106);
+  --color-success-500: rgb(59, 138, 88);
+  --color-success-550: rgb(54, 128, 81);
+  --color-success-600: rgb(48, 117, 74);
+  --color-success-650: rgb(43, 107, 66);
+  --color-success-700: rgb(37, 96, 59);
+  --color-success-750: rgb(33, 84, 52);
+  --color-success-800: rgb(29, 73, 46);
+  --color-success-850: rgb(26, 61, 39);
+  --color-success-900: rgb(22, 50, 33);
+  --color-success-950: rgb(18, 38, 26);
+
+  --cs-primary: #b4502b;
+  --cs-primary-hover: #9a4122;
+  --cs-on-primary: #fff8ee;
+  --cs-primary-soft: rgb(180 80 43 / 0.12);
+
+  --style-radius-s: 6px;
+  --style-radius-m: 10px;
+  --style-radius-l: 16px;
+  --accessibility-outline: 2px solid var(--cs-primary);
+}
+
+html[data-theme='dark'] {
+  --cs-primary: #d2693d;
+  --cs-primary-hover: #e07c50;
+  --cs-on-primary: #1d1510;
+  --cs-primary-soft: rgb(210 105 61 / 0.18);
+}
+
+::selection {
+  background: var(--cs-primary-soft);
+}
+
+/* Headings in the storefront's serif. The variable is set in layout.tsx (next/font). */
+h1,
+h2,
+.doc-header__title,
+.collection-list__header h1 {
+  font-family: var(--font-fraunces, Georgia), Georgia, 'Times New Roman', serif;
+  letter-spacing: -0.01em;
+}
+
+/* Buttons and links */
+.btn--style-primary {
+  --bg-color: var(--cs-primary);
+  --color: var(--cs-on-primary);
+  --hover-bg: var(--cs-primary-hover);
+  --hover-color: var(--cs-on-primary);
+}
+.btn--style-primary.btn--disabled {
+  --bg-color: var(--theme-elevation-150);
+  --color: var(--theme-elevation-500);
+  --hover-bg: var(--theme-elevation-150);
+  --hover-color: var(--theme-elevation-500);
+}
+.btn--style-secondary {
+  --bg-color: transparent;
+  --color: var(--theme-text);
+  --hover-bg: var(--cs-primary-soft);
+}
+.nav a.active,
+.nav__link.active {
+  color: var(--cs-primary);
+  font-weight: 600;
+}
+.nav__link:hover {
+  color: var(--cs-primary);
+}
+
+/* Cards on the admin home and in lists */
+.card {
+  border-radius: var(--style-radius-m);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.card:hover {
+  border-color: var(--cs-primary);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.06);
+}
+
+/* Tables: calmer header, status pills (see components/admin/cells.tsx) */
+.table th {
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--theme-elevation-600);
+}
+.cs-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.12rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  background: var(--theme-elevation-100);
+  color: var(--theme-elevation-700);
+}
+.cs-pill::before {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.8;
+}
+.cs-pill--good { background: var(--theme-success-100); color: var(--theme-success-700); }
+.cs-pill--warn { background: var(--theme-warning-100); color: var(--theme-warning-700); }
+.cs-pill--bad { background: var(--theme-error-100); color: var(--theme-error-700); }
+.cs-pill--muted { background: var(--theme-elevation-100); color: var(--theme-elevation-600); }
+.cs-money { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cs-sub { display: block; font-size: 0.8rem; color: var(--theme-elevation-600); }
+
+/* Sign in */
+.template-minimal {
+  background:
+    radial-gradient(60rem 30rem at 50% -10%, var(--cs-primary-soft), transparent 70%),
+    var(--theme-bg);
+}
+.cs-login-note {
+  text-align: center;
+  color: var(--theme-elevation-600);
+  margin: 0 0 1.25rem;
+  font-size: 0.95rem;
+}

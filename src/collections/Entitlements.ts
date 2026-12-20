@@ -1,6 +1,7 @@
 import { APIError, type CollectionConfig, type Where } from 'payload'
 
 import { hasRole } from '../access/index.ts'
+import { cell } from '../fields/admin-cells.ts'
 
 /**
  * "This user owns this book." Created when an order is paid, revoked on refund. One row per (user, book):
@@ -9,9 +10,11 @@ import { hasRole } from '../access/index.ts'
  */
 export const Entitlements: CollectionConfig = {
   slug: 'entitlements',
+  labels: { singular: 'Library entry', plural: 'Customer libraries' },
   admin: {
     group: 'Sales',
     defaultColumns: ['user', 'book', 'status', 'grantedAt'],
+    description: 'Which books each customer owns. Created automatically when an order is paid and revoked on refund, so there is nothing to edit by hand.',
   },
   indexes: [{ fields: ['user', 'book'], unique: true }],
   access: {
@@ -38,8 +41,8 @@ export const Entitlements: CollectionConfig = {
     ],
   },
   fields: [
-    { name: 'user', type: 'relationship', relationTo: 'users', required: true, index: true },
-    { name: 'book', type: 'relationship', relationTo: 'books', required: true, index: true },
+    { name: 'user', type: 'relationship', relationTo: 'users', required: true, index: true, label: 'Customer', admin: { components: { Cell: cell('BuyerCell') } } },
+    { name: 'book', type: 'relationship', relationTo: 'books', required: true, index: true, admin: { components: { Cell: cell('BookCell') } } },
     { name: 'order', type: 'relationship', relationTo: 'orders', required: true, index: true },
     {
       name: 'status',
@@ -48,11 +51,12 @@ export const Entitlements: CollectionConfig = {
       defaultValue: 'active',
       index: true,
       options: [
-        { label: 'active', value: 'active' },
-        { label: 'revoked', value: 'revoked' },
+        { label: 'Active', value: 'active' },
+        { label: 'Revoked', value: 'revoked' },
       ],
+      admin: { components: { Cell: cell('StatusCell') } },
     },
-    { name: 'grantedAt', type: 'date', required: true, admin: { date: { pickerAppearance: 'dayAndTime' } } },
+    { name: 'grantedAt', type: 'date', required: true, label: 'Granted', admin: { date: { pickerAppearance: 'dayAndTime' }, components: { Cell: cell('DateTimeCell') } } },
     { name: 'revokedAt', type: 'date', admin: { date: { pickerAppearance: 'dayAndTime' } } },
   ],
 }

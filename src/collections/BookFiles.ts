@@ -71,6 +71,7 @@ export const BookFiles: CollectionConfig = {
     group: 'Catalog',
     useAsTitle: 'filename',
     defaultColumns: ['filename', 'book', 'format', 'filesize', 'updatedAt'],
+    description: 'The ebook files customers receive. Choose the book, then upload one PDF and/or one EPUB. One purchase gives access to both formats.',
   },
   access: {
     read: isStaff,

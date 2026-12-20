@@ -34,16 +34,19 @@ const REAL_STORAGE = process.argv.includes('--real-storage')
 const PRODUCTION = process.argv.includes('--production')
 if (REAL_STORAGE) nextEnv.loadEnvConfig(process.cwd(), false, { info() {}, error: console.error })
 
-const PORT = 3100
-const TEST_DIST_DIR = '.next-test'
+// Two people (or two assistants) working in the same checkout must not share the port, database, bucket and build
+// folder. TEST_SLOT=<digit> gives a run its own set of all four, for example `TEST_SLOT=1 npm test -- admin`.
+const SLOT = /^\d$/.test(process.env.TEST_SLOT ?? '') ? process.env.TEST_SLOT : ''
+const PORT = 3100 + Number(SLOT || 0)
+const TEST_DIST_DIR = SLOT ? `.next-test-${SLOT}` : '.next-test'
 const BASE = `http://localhost:${PORT}`
 const CONTAINER = 'ebookstore-postgres'
 const PG_USER = process.env.POSTGRES_USER || 'ebookstore'
 const PG_PASSWORD = process.env.POSTGRES_PASSWORD || 'ebookstore_dev_password'
 const PG_PORT = process.env.POSTGRES_PORT || '5432'
-const TEST_DB = 'ebookstore_test'
+const TEST_DB = SLOT ? `ebookstore_test_${SLOT}` : 'ebookstore_test'
 const S3_ENDPOINT = `http://localhost:${process.env.S3_LOCAL_PORT || '8333'}`
-const S3_BUCKET = 'ebookstore-test'
+const S3_BUCKET = SLOT ? `ebookstore-test-${SLOT}` : 'ebookstore-test'
 const S3_KEY = 'local-dev-access-key' // local container only, see docker/seaweedfs/s3.json
 const S3_SECRET = 'local-dev-secret-key'
 
@@ -66,7 +69,7 @@ async function emptyBucket() {
   } while (token)
 }
 
-const ALL_SUITES = ['access', 'catalog', 'storage', 'storefront', 'cart', 'orders', 'payments', 'library', 'reports']
+const ALL_SUITES = ['access', 'catalog', 'storage', 'storefront', 'cart', 'orders', 'payments', 'library', 'reports', 'admin']
 const PROD_SUITES = ['deploy']
 const requested = process.argv.slice(2).filter((arg) => ALL_SUITES.includes(arg))
 if (REAL_STORAGE && requested.some((suite) => suite !== 'storage')) {

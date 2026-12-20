@@ -2,6 +2,7 @@ import { APIError, type CollectionConfig, type PayloadRequest, type SelectFieldS
 
 import { canAccessAdminPanel, hasRole, isSuperadminField } from '../access/index.ts'
 import { isRole, ROLES } from '../access/roles.ts'
+import { timestampField } from '../fields/admin-cells.ts'
 
 const isProduction = process.env.NODE_ENV === 'production'
 
@@ -32,6 +33,7 @@ export const Users: CollectionConfig = {
     group: 'Accounts',
     useAsTitle: 'email',
     defaultColumns: ['email', 'name', 'role', 'createdAt'],
+    description: 'Customers and staff. Customers register themselves on the storefront; only an administrator can create staff accounts.',
   },
   auth: {
     tokenExpiration: 60 * 60 * 2, // 2 hours
@@ -168,6 +170,7 @@ export const Users: CollectionConfig = {
       },
       validate: validateRole,
     },
+    timestampField('createdAt', 'Joined'),
   ],
 }
 

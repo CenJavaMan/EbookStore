@@ -1,0 +1,68 @@
+# The admin panel for the store owner
+
+The panel at `/admin` is Payload's, dressed in the Cookshelf theme and arranged around what the owner does every
+day. Only `owner` and `superadmin` accounts can sign in (customers use the storefront).
+
+## What you see
+
+- **Sign in**: terracotta button on warm paper, with a line saying who the page is for.
+- **Home** (`OwnerHome`): a greeting, quick actions (Add a book, Orders, Sales report, Open the store; plus
+  Accounts for a superadmin), the last 30 days (net revenue per currency, new customers, checkout conversion),
+  **Needs your attention**, and the latest orders. The standard collection cards sit underneath under "All data".
+- **Menu**: *Home* and *Sales report* on top, then the groups **Catalog** (books, categories, covers, book files),
+  **Sales** (orders, payments, customer libraries, carts), **Accounts** (users) and **Technical** (order lines, payment
+  events), which an owner rarely needs.
+- **Lists** read like a shop, not a database:
+
+  | Was | Is now |
+  | --- | --- |
+  | `paid`, `pending` | coloured pills: Paid, Waiting for payment, Refunded, Late: refund needed ... |
+  | `1099` (USD cents) | $10.99, in each row's own currency |
+  | a customer id | name with the email below |
+  | `["Helen Park"]` | Helen Park |
+  | UTC, "December 21st 2026, 12:16 AM" | `21 Dec 2026, 00:16 WIB` |
+
+- **Book form**: a **publish checklist** in the sidebar (cover, a file, a price, a description, plus optional PDF and
+  EPUB), and under the price rows a **"What customers will see"** preview that updates as you type and warns when a
+  currency is missing (that language's store cannot sell the book). Fields are named plainly (ISBN, Pages).
+- Every collection has a one-line explanation under its title.
+
+### Needs your attention
+
+| Item | Meaning |
+| --- | --- |
+| Payments that arrived after the order closed | The buyer paid after the order expired or was cancelled. Nothing is unlocked, the money must be **refunded at your payment provider**. |
+| Orders waiting for payment | Placed, not yet paid, not expired. |
+| Books still a draft | Saved but not on sale. |
+| Published books with no EPUB | They have a PDF only; EPUB reads better on phones. |
+
+## Theme
+
+`src/app/(payload)/custom.scss` replaces Payload's `--color-base-*` scale with warm paper-to-ink tones and the
+success colour with green. Payload derives light **and dark** mode from that one scale, so both follow the brand.
+Buttons and links use `--cs-primary` (terracotta). Headings use Fraunces, loaded in `src/app/(payload)/layout.tsx`.
+Status pills and shared page styles: `cells.tsx`, `admin-styles.tsx`.
+
+## How it is built
+
+- **Cells** (`src/components/admin/cells.tsx`): server components referenced from the collections with
+  `admin.components.Cell` (see `src/fields/admin-cells.ts`). Payload shows `createdAt` and `updatedAt` in UTC, so
+  those fields are declared explicitly (same column, same index) to attach the Jakarta-time cell. No migration is needed.
+- **Home, menu shortcuts, login note, checklist, price preview**: `owner-home.tsx`, `nav-shortcuts.tsx`,
+  `login-note.tsx`, `publish-checklist.tsx`, `price-preview.tsx`, registered in `payload.config.ts` and in the
+  generated `importMap.js` (run `npm run generate:importmap` after adding a component).
+- Data for the home page: `src/lib/reports/overview.ts` and the sales report (`docs/reports.md`).
+
+### Rules to keep
+
+- **Collection order in `payload.config.ts` matters twice.** It sets the order of the menu groups, and Payload numbers
+  same-named indexes by it (`user_book_idx`). `CartItems` must stay before `Entitlements`, or the next
+  `migrations:check` reports drift and a pointless index rename.
+- Cells that read other collections (customer, book) run only inside admin lists, which only staff can open.
+- Anything new for the panel should use the `--theme-*` and `--cs-*` variables, never fixed colours, so dark mode works.
+
+## Tests
+
+`npm test -- admin` (37 checks) builds a small shop (paid, refunded, waiting and late orders, drafts, a book without
+an EPUB) and checks the home page, the lists, the book form helpers, the menu, the sign-in page and access for owner,
+superadmin, buyer and guest.

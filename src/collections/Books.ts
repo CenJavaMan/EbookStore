@@ -9,6 +9,7 @@ import {
 } from 'payload'
 
 import { hasRole, isStaff } from '../access/index.ts'
+import { cell, timestampField } from '../fields/admin-cells.ts'
 import { slugField } from '../fields/slug.ts'
 import { CURRENCIES, isCurrency } from '../lib/currency.ts'
 import { revalidateCatalogAfterChange, revalidateCatalogAfterDelete } from '../lib/catalog/revalidate.ts'
@@ -45,7 +46,8 @@ export const Books: CollectionConfig = {
   admin: {
     group: 'Catalog',
     useAsTitle: 'title',
-    defaultColumns: ['title', 'authors', 'status', 'updatedAt'],
+    defaultColumns: ['title', 'authors', 'status', 'prices', 'updatedAt'],
+    description: 'Your catalog. A book needs a cover and at least one ebook file (PDF or EPUB) before it can be published.',
   },
   access: {
     // Guests and buyers see published books only. Staff see everything.
@@ -124,6 +126,7 @@ export const Books: CollectionConfig = {
       minRows: 1,
       maxRows: 10,
       maxLength: 120,
+      admin: { components: { Cell: cell('ListCell') } },
     },
     { name: 'description', type: 'textarea', required: true, maxLength: 5000 },
     {
@@ -136,7 +139,8 @@ export const Books: CollectionConfig = {
       validate: validatePrices,
       admin: {
         description:
-          'One price per currency, set explicitly (no automatic conversion). IDR in whole rupiah (149000 = Rp149.000), USD in cents (999 = $9.99).',
+          'One price per currency, set explicitly (no automatic conversion). IDR in whole rupiah (149000 = Rp149.000), USD in cents (999 = $9.99). The preview below shows what customers will see.',
+        components: { Cell: cell('PricesCell') },
       },
       fields: [
         {
@@ -152,6 +156,11 @@ export const Books: CollectionConfig = {
           ],
         },
       ],
+    },
+    {
+      name: 'pricePreview',
+      type: 'ui',
+      admin: { components: { Field: '/components/admin/price-preview#PricePreview' } },
     },
     {
       name: 'categories',
@@ -172,7 +181,7 @@ export const Books: CollectionConfig = {
           validate: validateLanguage,
           admin: { description: 'ISO 639-1 code, e.g. en' },
         },
-        { name: 'pageCount', type: 'number', min: 1, validate: validatePageCount },
+        { name: 'pageCount', type: 'number', label: 'Pages', min: 1, validate: validatePageCount },
       ],
     },
     {
@@ -182,6 +191,7 @@ export const Books: CollectionConfig = {
         {
           name: 'isbn',
           type: 'text',
+          label: 'ISBN',
           maxLength: 13,
           validate: validateIsbn,
           hooks: {
@@ -206,12 +216,18 @@ export const Books: CollectionConfig = {
         { label: 'Draft', value: 'draft' },
         { label: 'Published', value: 'published' },
       ],
-      admin: { position: 'sidebar' },
+      admin: { position: 'sidebar', components: { Cell: cell('StatusCell') } },
+    },
+    {
+      name: 'readiness',
+      type: 'ui',
+      admin: { position: 'sidebar', components: { Field: '/components/admin/publish-checklist#PublishChecklist' } },
     },
     {
       name: 'publishedAt',
       type: 'date',
       admin: { position: 'sidebar', readOnly: true, date: { pickerAppearance: 'dayAndTime' } },
     },
+    timestampField('updatedAt', 'Last edited'),
   ],
 }

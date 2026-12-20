@@ -18,7 +18,9 @@ Buyers check out from the cart. The server builds the order from the stored cart
 transaction; unpaid orders expire after 24 hours and only the `buyer` role can buy. Orders, order lines and
 entitlements cannot be written through the API. Details: [docs/orders.md](docs/orders.md). Payment comes in the next step.
 
-## Sales dashboard
+## Admin panel and sales dashboard
+
+The admin panel is themed for Cookshelf (light and dark) and built around the owner's day: a home page with quick actions and "needs your attention", readable lists, and helpers on the book form. Details: [docs/admin.md](docs/admin.md).
 
 Owners and administrators get a sales report in the admin panel (net revenue per currency, refunds, best sellers, periods) and a CSV export for the accountant. Details: [docs/reports.md](docs/reports.md).
 
@@ -75,7 +77,7 @@ The first account created at `/admin` becomes the `superadmin`. Create it before
 | `npm run test:prod` | Production rehearsal: migrate an empty database, build, `next start`, run the deploy suite |
 | `npm run storage:check` | Verify the S3 settings in `.env` (R2 or local): write, signed URL, bucket is private |
 | `npm test` | Run all black-box suites in a disposable environment |
-| `npm test -- storage` | Run one suite (`access`, `catalog`, `storage`, `storefront`, `cart`, `orders`, `payments`, `library` or `reports`) |
+| `npm test -- storage` | Run one suite (`access`, `catalog`, `storage`, `storefront`, `cart`, `orders`, `payments`, `library`, `reports` or `admin`) |
 | `npm test -- storage --real-storage` | Run the storage suite against the real bucket in `.env` (opt-in) |
 
 `npm test` needs `docker compose up -d`. It creates a throwaway database (`ebookstore_test`) and a throwaway bucket on the local S3 container, starts a server on port 3100, and removes everything afterwards. It never touches the development database, and it overrides `S3_*` so tests cannot reach Cloudflare R2 unless you pass `--real-storage`.
@@ -104,7 +106,7 @@ scripts/           test runner and black-box test suites
 
 ## Storefront
 
-- Pages: `/` (home), `/books` (search, category filter, sort, pagination), `/books/[slug]`, `/sitemap.xml`, `/robots.txt`. Guests can browse everything; only published books are visible.
+- Pages: `/` (home), `/books` (search, category filter, sort, "load more" in steps of 20), `/books/[slug]`, `/sitemap.xml`, `/robots.txt`. Guests can browse everything; only published books are visible.
 - **Language decides currency**: Indonesian (`id`) shows IDR prices, English (`en`) shows USD prices. The choice is a `locale` cookie set by a form + server action in the header (works without JavaScript). Without a saved choice the browser's `Accept-Language` is used, falling back to Indonesian. A book not sold in the shown currency shows its other price with a note; prices are never converted.
 - Interface text lives in `src/lib/i18n/messages.ts` (en and id; the compiler fails if a key is missing in one). Book titles, descriptions and category names are shown as entered in the admin.
 - Catalog data is cached with `unstable_cache` (tag `catalog`, 1 h) and invalidated by Payload hooks on any change to books, categories, covers or files. Pages themselves render per request because the layout reads the currency cookie.
