@@ -3,8 +3,8 @@ import Link from 'next/link'
 
 import { BookGrid } from '@/components/store/book-card'
 import { CategoryFilter } from '@/components/store/category-filter'
-import { Pagination } from '@/components/store/pagination'
-import { listBooks, listCategories } from '@/lib/catalog'
+import { LoadMore } from '@/components/store/load-more'
+import { listBooks, listCategories, PAGE_SIZE } from '@/lib/catalog'
 import { catalogHref, parseCatalogParams } from '@/lib/catalog/search-params'
 import { currencyFor } from '@/lib/i18n'
 import { getMessages } from '@/lib/i18n/server'
@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils'
 export async function generateMetadata({ searchParams }: PageProps<'/books'>): Promise<Metadata> {
   const [query, { t }] = await Promise.all([searchParams.then(parseCatalogParams), getMessages()])
   // Search results and deep pages are thin duplicates: keep them out of search engines.
-  const noindex = Boolean(query.q) || query.page > 1
+  const noindex = Boolean(query.q) || query.limit > PAGE_SIZE
   return {
     title: query.q ? t.searchTitle(query.q) : t.browseTitle,
     description: t.browseDescription,
@@ -31,7 +31,7 @@ export default async function BooksPage({ searchParams }: PageProps<'/books'>) {
   const heading = query.q ? t.resultsFor(query.q) : activeCategory ? activeCategory.name : t.allBooks
   const sortLink = (sort: 'newest' | 'title', label: string) => (
     <Link
-      href={catalogHref({ ...query, sort, page: 1 })}
+      href={catalogHref({ q: query.q, category: query.category, sort })}
       aria-current={query.sort === sort ? 'true' : undefined}
       className={cn(
         'rounded-full px-3 py-1 outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/60',
@@ -62,7 +62,7 @@ export default async function BooksPage({ searchParams }: PageProps<'/books'>) {
       {result.books.length > 0 ? (
         <>
           <BookGrid books={result.books} currency={currency} t={t} />
-          <Pagination query={query} page={result.page} totalPages={result.totalPages} t={t} />
+          <LoadMore query={query} shown={result.books.length} total={result.totalDocs} t={t} />
         </>
       ) : (
         <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed p-12 text-center">

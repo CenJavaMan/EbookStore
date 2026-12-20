@@ -1,4 +1,3 @@
-import { ChefHat, CakeSlice, Coffee, Download, Infinity as InfinityIcon, Smartphone, UtensilsCrossed, type LucideIcon } from 'lucide-react'
 import Link from 'next/link'
 
 import { LogoMark } from '@/components/brand/logo'
@@ -24,7 +23,7 @@ function HeroShelf({ books }: { books: CatalogBook[] }) {
   const slots = shown.length === 3 ? shown : shown.length === 2 ? [shown[0], shown[1]] : [shown[0]]
   const offsets = shown.length === 3 ? tilt : shown.length === 2 ? [tilt[0], tilt[2]] : [tilt[1]]
   return (
-    <ul className="mx-auto flex w-full max-w-md items-center justify-center gap-0 px-6" aria-hidden>
+    <ul className="mx-auto flex w-full max-w-xl items-center justify-center gap-0 px-6" aria-hidden>
       {slots.map((book, index) => (
         <li key={book.id} className={`w-1/3 min-w-0 transition-transform ${offsets[index]}`}>
           <CoverImage cover={book.cover} title={book.title} priority sizes="(min-width: 1024px) 14vw, 28vw" className="rounded-sm shadow-xl" />
@@ -43,26 +42,10 @@ export default async function HomePage() {
 
   const currency = currencyFor(locale)
 
-  const values: { icon: LucideIcon; title: string; text: string }[] = [
-    { icon: Smartphone, title: t.valueBrowserTitle, text: t.valueBrowserText },
-    { icon: Download, title: t.valueFormatsTitle, text: t.valueFormatsText },
-    { icon: InfinityIcon, title: t.valueOnceTitle, text: t.valueOnceText },
-  ]
-  const audiences: { icon: LucideIcon; title: string; text: string }[] = [
-    { icon: UtensilsCrossed, title: t.audienceHome, text: t.audienceHomeText },
-    { icon: CakeSlice, title: t.audienceBakers, text: t.audienceBakersText },
-    { icon: ChefHat, title: t.audienceChefs, text: t.audienceChefsText },
-    { icon: Coffee, title: t.audienceDrinks, text: t.audienceDrinksText },
-  ]
-
   return (
-    <div className="flex flex-col gap-16">
-      <section className="grid items-center gap-10 overflow-hidden rounded-3xl bg-secondary px-6 py-10 sm:px-10 sm:py-14 lg:grid-cols-[1.25fr_1fr]">
-        <div className="flex flex-col items-start gap-5">
-          <p className="inline-flex items-center gap-2 rounded-full bg-background px-3 py-1 text-sm font-medium text-primary">
-            <ChefHat className="size-4" aria-hidden />
-            {t.homeEyebrow}
-          </p>
+    <div className="flex flex-col gap-14">
+      <section className="grid items-center gap-10 py-6 lg:grid-cols-[1.1fr_1fr] lg:gap-16 lg:py-12">
+        <div className="flex flex-col items-start gap-6">
           <h1 className="max-w-2xl text-4xl font-semibold tracking-tight text-balance sm:text-5xl lg:text-6xl">{t.homeTitle}</h1>
           <p className="max-w-xl text-lg text-muted-foreground text-pretty">{t.homeLead}</p>
           <Link
@@ -74,20 +57,6 @@ export default async function HomePage() {
         </div>
         <HeroShelf books={latest.books} />
       </section>
-
-      <ul className="grid gap-6 sm:grid-cols-3">
-        {values.map(({ icon: Icon, title, text }) => (
-          <li key={title} className="flex items-start gap-4">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground">
-              <Icon className="size-5" aria-hidden />
-            </span>
-            <div className="flex flex-col gap-0.5">
-              <p className="text-base font-semibold">{title}</p>
-              <p className="text-sm text-muted-foreground text-pretty">{text}</p>
-            </div>
-          </li>
-        ))}
-      </ul>
 
       {categories.length > 0 && (
         <section aria-labelledby="categories-heading" className="flex flex-col gap-5">
@@ -128,21 +97,6 @@ export default async function HomePage() {
         ) : (
           <p className="rounded-lg border border-dashed p-10 text-center text-muted-foreground">{t.shelvesEmpty}</p>
         )}
-      </section>
-
-      <section aria-labelledby="audience-heading" className="flex flex-col gap-5">
-        <h2 id="audience-heading" className="text-3xl font-semibold tracking-tight">
-          {t.audienceHeading}
-        </h2>
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {audiences.map(({ icon: Icon, title, text }) => (
-            <li key={title} className="flex flex-col gap-3 rounded-2xl bg-secondary p-5">
-              <Icon className="size-7 text-primary" aria-hidden />
-              <h3 className="font-heading text-lg font-semibold">{title}</h3>
-              <p className="text-sm text-muted-foreground text-pretty">{text}</p>
-            </li>
-          ))}
-        </ul>
       </section>
     </div>
   )

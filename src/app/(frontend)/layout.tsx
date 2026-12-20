@@ -63,7 +63,7 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
         </a>
         <DemoBanner t={t} />
         <SiteHeader locale={locale} t={t} />
-        <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
+        <main id="main" className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-8 sm:px-6 lg:px-10">
           {children}
         </main>
         <SiteFooter />
