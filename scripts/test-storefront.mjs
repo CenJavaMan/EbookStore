@@ -14,9 +14,12 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
  * assertions below can match English text. Pass `locale: null` for a visitor with no
  * saved choice, and `acceptLanguage` to simulate the browser's language header.
  */
-async function page(path, { locale = 'en', acceptLanguage } = {}) {
+async function page(path, { locale = 'en', acceptLanguage, theme } = {}) {
   const headers = {}
-  if (locale !== null) headers.Cookie = `locale=${locale}`
+  const cookie = []
+  if (locale !== null) cookie.push(`locale=${locale}`)
+  if (theme) cookie.push(`theme=${theme}`)
+  if (cookie.length) headers.Cookie = cookie.join('; ')
   if (acceptLanguage) headers['Accept-Language'] = acceptLanguage
   const res = await fetch(`${BASE}${path}`, { headers, redirect: 'manual' })
   // React inserts <!-- --> between adjacent text nodes. Drop comments so text can be matched.
@@ -91,6 +94,17 @@ check('home lists published books', ['Alpha Tales', 'Beta Guide', 'Gamma Notes']
 check('home never shows drafts', !home.html.includes('Secret Draft') && !home.html.includes('Hidden Person'))
 check('home lists categories that have books', home.html.includes('Fiction') && home.html.includes('Non-Fiction'))
 check('home hides categories without published books', !home.html.includes('Empty Shelf'))
+
+// --- dark mode -----------------------------------------------------------------
+console.log('Dark mode')
+const htmlTag = (res) => res.html.match(/<html[^>]*>/)?.[0] ?? ''
+check('default: no dark class and an init script follows the system setting', !/\bdark\b/.test(htmlTag(home)) && home.html.includes('prefers-color-scheme: dark'))
+check('toggle button is rendered and labelled', /aria-label="Switch between light and dark mode"/.test(home.html))
+const darkHome = await page('/', { theme: 'dark' })
+check('theme=dark cookie renders the dark class on the server', /\bdark\b/.test(htmlTag(darkHome)), htmlTag(darkHome))
+check('theme=light cookie renders no dark class', !/\bdark\b/.test(htmlTag(await page('/', { theme: 'light' }))))
+check('an unknown theme value is ignored', !/\bdark\b/.test(htmlTag(await page('/', { theme: 'evil' }))))
+check('toggle label is translated', (await page('/', { locale: 'id' })).html.includes('Beralih antara mode terang dan gelap'))
 
 // --- catalog -------------------------------------------------------------------
 console.log('\nCatalog')

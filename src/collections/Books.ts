@@ -1,4 +1,5 @@
 import {
+  APIError,
   ValidationError,
   type CollectionConfig,
   type ArrayFieldValidation,
@@ -92,6 +93,14 @@ export const Books: CollectionConfig = {
     beforeDelete: [
       // Files must go first: book_files.book is required and cannot be nulled by the database.
       async ({ id, req }) => {
+        // A book that was ordered stays in the history. Unpublish it instead of deleting it.
+        const [ordered, owned] = await Promise.all([
+          req.payload.count({ collection: 'order-items', where: { book: { equals: id } }, overrideAccess: true, req }),
+          req.payload.count({ collection: 'entitlements', where: { book: { equals: id } }, overrideAccess: true, req }),
+        ])
+        if (ordered.totalDocs > 0 || owned.totalDocs > 0) {
+          throw new APIError('This book has been ordered and cannot be deleted. Unpublish it instead.', 400, null, true)
+        }
         // Remove the book from every cart first (cart rows cannot be nulled by the database).
         await req.payload.delete({ collection: 'cart-items', where: { book: { equals: id } }, overrideAccess: true, req })
         await req.payload.delete({

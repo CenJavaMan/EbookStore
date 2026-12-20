@@ -130,6 +130,9 @@ export const Users: CollectionConfig = {
     beforeDelete: [
       // Never delete the last superadmin.
       async ({ id, req }) => {
+        // Orders are financial records. An account that has bought (or tried to buy) cannot be deleted.
+        const orders = await req.payload.count({ collection: 'orders', where: { user: { equals: id } }, overrideAccess: true, req })
+        if (orders.totalDocs > 0) throw new APIError('This account has orders and cannot be deleted.', 400, null, true)
         // Cart rows reference the user and cannot be nulled by the database: remove them first.
         await req.payload.delete({ collection: 'cart-items', where: { user: { equals: id } }, overrideAccess: true, req })
         const doc = await req.payload.findByID({

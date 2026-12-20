@@ -48,6 +48,14 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* Native controls and scrollbars follow the theme. */
+:root {
+  color-scheme: light;
+}
+.dark {
+  color-scheme: dark;
+}
+
 /* Cookshelf palette: warm cream paper, terracotta accent, brown-black ink. */
 :root {
   --background: oklch(0.985 0.012 85);

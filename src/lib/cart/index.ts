@@ -7,6 +7,7 @@ import { getPayload } from 'payload'
 import { getCurrentUser } from '@/lib/auth'
 import { listBooksByIds, type CatalogBook } from '@/lib/catalog'
 import type { Currency } from '@/lib/currency'
+import { listOwnedBookIds } from '@/lib/orders/ownership'
 import type { User } from '@/payload-types'
 
 import { CART_COOKIE, CART_COOKIE_OPTIONS, parseGuestCart, serializeGuestCart } from './guest-cookie'
@@ -24,15 +25,18 @@ export type CartLine = {
   book: CatalogBook
   /** Price in the display currency, or null when the book is not sold in it. */
   price: { amount: number; currency: Currency } | null
+  /** The signed-in buyer already owns this book, so it is not charged again. */
+  owned: boolean
 }
 
 export type Cart = {
   currency: Currency
   lines: CartLine[]
-  /** Sum of the lines that have a price in `currency`. */
+  /** Sum of the lines that have a price in `currency` and are not already owned. */
   total: number
   payableCount: number
   unavailableCount: number
+  ownedCount: number
 }
 
 async function guestIds(): Promise<number[]> {
@@ -61,18 +65,24 @@ export async function getCartBookIds(): Promise<number[]> {
 }
 
 export async function getCart(currency: Currency): Promise<Cart> {
-  const books = await listBooksByIds(await getCartBookIds())
+  const user = await getCurrentUser()
+  const [books, owned] = await Promise.all([
+    listBooksByIds(user ? await userBookIds(user) : await guestIds()),
+    user ? listOwnedBookIds(user.id) : Promise.resolve(new Set<number>()),
+  ])
   const lines: CartLine[] = books.map((book) => {
     const price = book.prices.find((p) => p.currency === currency)
-    return { book, price: price ? { amount: price.amount, currency } : null }
+    return { book, price: price ? { amount: price.amount, currency } : null, owned: owned.has(book.id) }
   })
-  const payable = lines.filter((line) => line.price)
+  const payable = lines.filter((line) => line.price && !line.owned)
+  const ownedCount = lines.filter((line) => line.owned).length
   return {
     currency,
     lines,
     total: payable.reduce((sum, line) => sum + (line.price?.amount ?? 0), 0),
     payableCount: payable.length,
-    unavailableCount: lines.length - payable.length,
+    unavailableCount: lines.length - payable.length - ownedCount,
+    ownedCount,
   }
 }
 

@@ -38,6 +38,11 @@ export default async function AccountPage() {
       <p className="text-sm text-muted-foreground">{t.libraryNote}</p>
 
       <div className="flex flex-wrap items-center gap-3">
+        {user.role === 'buyer' && (
+          <Link href="/orders" className="inline-flex h-10 items-center rounded-full border px-5 text-sm font-medium transition-colors hover:bg-muted">
+            {t.myOrders}
+          </Link>
+        )}
         {canAccessAdminPanel(user) && (
           <Link href="/admin" className="inline-flex h-10 items-center rounded-full border px-5 text-sm font-medium transition-colors hover:bg-muted">
             {t.openAdmin}

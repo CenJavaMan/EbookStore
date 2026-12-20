@@ -2,21 +2,30 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 
 import { removeFromCartAction } from '@/actions/cart'
+import { checkoutAction } from '@/actions/checkout'
 import { CoverImage } from '@/components/store/cover-image'
+import { getCurrentUser } from '@/lib/auth'
 import { getCart } from '@/lib/cart'
 import { formatAmount } from '@/lib/currency'
 import { currencyFor } from '@/lib/i18n'
 import { getMessages } from '@/lib/i18n/server'
+import { MAX_PENDING_ORDERS } from '@/lib/orders/constants'
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getMessages()
   return { title: t.cartTitle, robots: { index: false, follow: false } }
 }
 
-export default async function CartPage() {
+export default async function CartPage({ searchParams }: PageProps<'/cart'>) {
   const { locale, t } = await getMessages()
   const currency = currencyFor(locale)
-  const cart = await getCart(currency)
+  const [cart, user, params] = await Promise.all([getCart(currency), getCurrentUser(), searchParams])
+  const canBuy = !user || user.role === 'buyer'
+  const problem = {
+    'not-buyer': t.checkoutNotBuyer,
+    empty: t.checkoutEmpty(currency),
+    'too-many-pending': t.checkoutTooMany(MAX_PENDING_ORDERS),
+  }[String(params.checkout)]
 
   if (cart.lines.length === 0) {
     return (
@@ -39,10 +48,15 @@ export default async function CartPage() {
         <h1 className="text-3xl font-semibold tracking-tight">{t.cartTitle}</h1>
         <p className="text-sm text-muted-foreground">{t.cartBookCount(cart.lines.length)}</p>
       </div>
+      {problem && (
+        <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          {problem}
+        </p>
+      )}
 
       <div className="grid gap-10 lg:grid-cols-[1fr_22rem] lg:items-start">
         <ul className="flex flex-col divide-y rounded-xl border">
-          {cart.lines.map(({ book, price }) => (
+          {cart.lines.map(({ book, price, owned }) => (
             <li key={book.id} className="flex gap-4 p-4">
               <Link href={`/books/${book.slug}`} className="w-16 shrink-0 self-start sm:w-20">
                 <CoverImage cover={book.cover} title={book.title} sizes="80px" />
@@ -52,7 +66,9 @@ export default async function CartPage() {
                   {book.title}
                 </Link>
                 <p className="line-clamp-1 text-sm text-muted-foreground">{book.authors.join(', ')}</p>
-                {price ? (
+                {owned ? (
+                  <p className="mt-1 text-sm font-medium text-primary">{t.ownedLabel}</p>
+                ) : price ? (
                   <p className="mt-1 text-sm font-medium tabular-nums">{formatAmount(price.amount, price.currency)}</p>
                 ) : (
                   <p className="mt-1 text-sm font-medium text-destructive">{t.notAvailableIn(currency)}</p>
@@ -78,14 +94,17 @@ export default async function CartPage() {
             <span className="text-2xl font-semibold tabular-nums">{formatAmount(cart.total, currency)}</span>
           </div>
           {cart.unavailableCount > 0 && <p className="text-sm text-muted-foreground">{t.unavailableHelp}</p>}
-          <button
-            type="button"
-            disabled
-            className="inline-flex h-11 items-center justify-center rounded-full bg-primary px-6 text-sm font-medium text-primary-foreground opacity-50"
-          >
-            {t.checkout}
-          </button>
-          <p className="text-center text-xs text-muted-foreground">{t.checkoutSoon}</p>
+          {cart.ownedCount > 0 && <p className="text-sm text-muted-foreground">{t.ownedHelp}</p>}
+          {!canBuy && <p className="text-sm text-muted-foreground">{t.checkoutNotBuyer}</p>}
+          <form action={checkoutAction}>
+            <button
+              type="submit"
+              disabled={!canBuy || (user !== null && cart.payableCount === 0)}
+              className="inline-flex h-11 w-full items-center justify-center rounded-full bg-primary px-6 text-sm font-medium text-primary-foreground outline-none transition-colors hover:bg-primary/85 focus-visible:ring-3 focus-visible:ring-ring/60 disabled:pointer-events-none disabled:opacity-50"
+            >
+              {user ? t.checkout : t.checkoutLogin}
+            </button>
+          </form>
         </aside>
       </div>
     </div>

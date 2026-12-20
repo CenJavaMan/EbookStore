@@ -12,6 +12,17 @@ The catalog is limited to culinary and food ebooks. This is a content and copy d
 
 The store is called **Cookshelf**. The logo is a chef's toque on an open cookbook (`src/components/brand/logo.tsx`, `public/icon.svg`, plus `favicon.ico` and `apple-icon.png` in `public/`, generated from the SVG). The palette is warm cream with a terracotta accent (tokens in `src/app/(frontend)/globals.css`), headings use Fraunces. The admin panel shows the same logo through `admin.components.graphics` in `payload.config.ts`. Category icons on the home page are picked from keywords in the category slug (`src/components/store/category-icon.tsx`).
 
+## Orders and checkout
+
+Buyers check out from the cart. The server builds the order from the stored cart and the catalog prices, in one
+transaction; unpaid orders expire after 24 hours and only the `buyer` role can buy. Orders, order lines and
+entitlements cannot be written through the API. Details: [docs/orders.md](docs/orders.md). Payment comes in the next step.
+
+## Dark mode
+
+The header has a light/dark toggle. Without a choice the site follows the operating system; the choice is kept in the
+`theme` cookie and applied before the first paint (no flash).
+
 ## Roles
 
 | Role | Who | Can |
@@ -49,7 +60,7 @@ The first account created at `/admin` becomes the `superadmin`. Create it before
 | `npm run test:prod` | Production rehearsal: migrate an empty database, build, `next start`, run the deploy suite |
 | `npm run storage:check` | Verify the S3 settings in `.env` (R2 or local): write, signed URL, bucket is private |
 | `npm test` | Run all black-box suites in a disposable environment |
-| `npm test -- storage` | Run one suite (`access`, `catalog`, `storage`, `storefront` or `cart`) |
+| `npm test -- storage` | Run one suite (`access`, `catalog`, `storage`, `storefront`, `cart` or `orders`) |
 | `npm test -- storage --real-storage` | Run the storage suite against the real bucket in `.env` (opt-in) |
 
 `npm test` needs `docker compose up -d`. It creates a throwaway database (`ebookstore_test`) and a throwaway bucket on the local S3 container, starts a server on port 3100, and removes everything afterwards. It never touches the development database, and it overrides `S3_*` so tests cannot reach Cloudflare R2 unless you pass `--real-storage`.
@@ -63,8 +74,9 @@ src/fields/        reusable Payload fields
 src/lib/           helpers (slugify, currency, storage config and signed URLs)
 src/lib/catalog/   cached, anonymous catalog queries and URL param parsing
 src/components/    shadcn/ui primitives (ui/) and storefront components (store/)
-src/actions/       server actions (language, auth, cart)
+src/actions/       server actions (language, auth, cart, checkout)
 src/lib/cart/      guest cookie and cart logic
+src/lib/orders/    checkout, order rules and ownership (see docs/orders.md)
 src/lib/i18n/      locales, interface text, language detection
 docs/              storage and operations notes
 scripts/           test runner and black-box test suites
@@ -76,7 +88,7 @@ scripts/           test runner and black-box test suites
 - **Language decides currency**: Indonesian (`id`) shows IDR prices, English (`en`) shows USD prices. The choice is a `locale` cookie set by a form + server action in the header (works without JavaScript). Without a saved choice the browser's `Accept-Language` is used, falling back to Indonesian. A book not sold in the shown currency shows its other price with a note; prices are never converted.
 - Interface text lives in `src/lib/i18n/messages.ts` (en and id; the compiler fails if a key is missing in one). Book titles, descriptions and category names are shown as entered in the admin.
 - Catalog data is cached with `unstable_cache` (tag `catalog`, 1 h) and invalidated by Payload hooks on any change to books, categories, covers or files. Pages themselves render per request because the layout reads the currency cookie.
-- Not yet: price sorting, dark mode toggle, cart and buying (next PRs).
+- Not yet: price sorting and online payment (next PRs).
 - Preview with data: `docker compose up -d`, point `.env` at the local S3 values, `npm run seed:demo`, `npm run dev`.
 
 ## Accounts and cart

@@ -17,7 +17,7 @@ export function LanguageSwitcher({ current, label }: { current: Locale; label: s
           aria-label={LOCALE_NAMES[locale]}
           aria-pressed={current === locale}
           className={cn(
-            'rounded-full px-3 py-1 uppercase outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/60',
+            'rounded-full px-2.5 py-1 uppercase sm:px-3 outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/60',
             current === locale ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
           )}
         >

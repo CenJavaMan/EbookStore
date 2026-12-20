@@ -9,6 +9,9 @@ import { s3Storage } from '@payloadcms/storage-s3'
 
 import { BookFiles } from './collections/BookFiles.ts'
 import { CartItems } from './collections/CartItems.ts'
+import { Entitlements } from './collections/Entitlements.ts'
+import { OrderItems } from './collections/OrderItems.ts'
+import { Orders } from './collections/Orders.ts'
 import { Books } from './collections/Books.ts'
 import { Categories } from './collections/Categories.ts'
 import { Covers } from './collections/Covers.ts'
@@ -49,7 +52,7 @@ export default buildConfig({
   // Cookie-authenticated requests are only accepted from our own origin.
   cors: [serverURL],
   csrf: [serverURL],
-  collections: [Users, Categories, Covers, Books, BookFiles, CartItems],
+  collections: [Users, Categories, Covers, Books, BookFiles, CartItems, Orders, OrderItems, Entitlements],
   upload: {
     // Safety cap for any single upload. Raise it if you sell very large ebooks.
     limits: { fileSize: 200 * 1024 * 1024 },

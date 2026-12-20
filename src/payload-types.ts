@@ -73,12 +73,19 @@ export interface Config {
     books: Book;
     'book-files': BookFile;
     'cart-items': CartItem;
+    orders: Order;
+    'order-items': OrderItem;
+    entitlements: Entitlement;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
     'payload-migrations': PayloadMigration;
   };
-  collectionsJoins: {};
+  collectionsJoins: {
+    orders: {
+      items: 'order-items';
+    };
+  };
   collectionsSelect: {
     users: UsersSelect<false> | UsersSelect<true>;
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
@@ -86,6 +93,9 @@ export interface Config {
     books: BooksSelect<false> | BooksSelect<true>;
     'book-files': BookFilesSelect<false> | BookFilesSelect<true>;
     'cart-items': CartItemsSelect<false> | CartItemsSelect<true>;
+    orders: OrdersSelect<false> | OrdersSelect<true>;
+    'order-items': OrderItemsSelect<false> | OrderItemsSelect<true>;
+    entitlements: EntitlementsSelect<false> | EntitlementsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -292,6 +302,62 @@ export interface CartItem {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "orders".
+ */
+export interface Order {
+  id: number;
+  orderNumber: string;
+  user: number | User;
+  status: 'pending' | 'paid' | 'expired' | 'cancelled' | 'failed' | 'refunded';
+  currency: 'IDR' | 'USD';
+  /**
+   * IDR: whole rupiah. USD: cents.
+   */
+  total: number;
+  expiresAt: string;
+  paidAt?: string | null;
+  items?: {
+    docs?: (number | OrderItem)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "order-items".
+ */
+export interface OrderItem {
+  id: number;
+  order: number | Order;
+  book: number | Book;
+  title: string;
+  authors: string;
+  /**
+   * In the currency of the order. IDR: whole rupiah. USD: cents.
+   */
+  unitAmount: number;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "entitlements".
+ */
+export interface Entitlement {
+  id: number;
+  user: number | User;
+  book: number | Book;
+  order: number | Order;
+  status: 'active' | 'revoked';
+  grantedAt: string;
+  revokedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -337,6 +403,18 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'cart-items';
         value: number | CartItem;
+      } | null)
+    | ({
+        relationTo: 'orders';
+        value: number | Order;
+      } | null)
+    | ({
+        relationTo: 'order-items';
+        value: number | OrderItem;
+      } | null)
+    | ({
+        relationTo: 'entitlements';
+        value: number | Entitlement;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -523,6 +601,49 @@ export interface BookFilesSelect<T extends boolean = true> {
 export interface CartItemsSelect<T extends boolean = true> {
   user?: T;
   book?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "orders_select".
+ */
+export interface OrdersSelect<T extends boolean = true> {
+  orderNumber?: T;
+  user?: T;
+  status?: T;
+  currency?: T;
+  total?: T;
+  expiresAt?: T;
+  paidAt?: T;
+  items?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "order-items_select".
+ */
+export interface OrderItemsSelect<T extends boolean = true> {
+  order?: T;
+  book?: T;
+  title?: T;
+  authors?: T;
+  unitAmount?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "entitlements_select".
+ */
+export interface EntitlementsSelect<T extends boolean = true> {
+  user?: T;
+  book?: T;
+  order?: T;
+  status?: T;
+  grantedAt?: T;
+  revokedAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }

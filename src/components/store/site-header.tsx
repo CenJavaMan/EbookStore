@@ -9,6 +9,7 @@ import type { Locale } from '@/lib/i18n'
 import type { Messages } from '@/lib/i18n/messages'
 
 import { LanguageSwitcher } from './language-switcher'
+import { ThemeToggle } from './theme-toggle'
 
 export async function SiteHeader({ locale, t }: { locale: Locale; t: Messages }) {
   const [user, cartCount] = await Promise.all([getCurrentUser(), getCartCount()])
@@ -16,7 +17,7 @@ export async function SiteHeader({ locale, t }: { locale: Locale; t: Messages })
     'relative inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-2 text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60'
   return (
     <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6">
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:gap-4 sm:px-6">
         <Link href="/" className="flex shrink-0 items-center rounded-md whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
           <Logo name={t.siteName} hideNameOnMobile />
         </Link>
@@ -52,6 +53,7 @@ export async function SiteHeader({ locale, t }: { locale: Locale; t: Messages })
               <span className="hidden sm:inline">{t.logIn}</span>
             </Link>
           )}
+          <ThemeToggle label={t.toggleTheme} />
           <div className="ml-1">
             <LanguageSwitcher current={locale} label={t.languageLabel} />
           </div>
