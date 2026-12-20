@@ -1,0 +1,24 @@
+import type { CollectionConfig } from 'payload'
+
+import { isStaff } from '../access/index.ts'
+import { slugField } from '../fields/slug.ts'
+
+export const Categories: CollectionConfig = {
+  slug: 'categories',
+  admin: {
+    group: 'Catalog',
+    useAsTitle: 'name',
+    defaultColumns: ['name', 'slug', 'updatedAt'],
+  },
+  access: {
+    read: () => true, // public: used by the storefront filters
+    create: isStaff,
+    update: isStaff,
+    delete: isStaff,
+  },
+  fields: [
+    { name: 'name', type: 'text', required: true, unique: true, maxLength: 80 },
+    slugField('name'),
+    { name: 'description', type: 'textarea', maxLength: 500 },
+  ],
+}

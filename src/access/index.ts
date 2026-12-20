@@ -14,3 +14,6 @@ export const isSuperadminField: FieldAccess = ({ req: { user } }) => hasRole(use
 /** Can the user open the Payload admin panel? (superadmin and owner only) */
 export const canAccessAdminPanel = (user: UserWithRole): boolean =>
   hasRole(user, ...ADMIN_PANEL_ROLES)
+
+/** superadmin or owner. */
+export const isStaff: Access = ({ req: { user } }) => hasRole(user, 'superadmin', 'owner')

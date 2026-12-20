@@ -1,36 +1,61 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Ebook Store
 
-## Getting Started
+An online ebook store with an Apple Books style experience: catalog, cart, checkout through a payment gateway, reading in the browser, downloads, sales dashboard, reports and an AI assistant.
 
-First, run the development server:
+Built with Next.js 16 (App Router), Payload 3 CMS, PostgreSQL, Tailwind 4.
+
+## Roles
+
+| Role | Who | Can |
+|------|-----|-----|
+| `superadmin` | Platform administrator | Everything |
+| `owner` | The single seller | Manage catalog, buyers, payments, logs. Cannot see or change superadmins or roles |
+| `buyer` | Customer | Browse as guest, log in only to buy. Reads and edits only their own account |
+
+## Getting started
+
+Requirements: Node >= 22.23.5, npm, Docker.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env          # then set PAYLOAD_SECRET (command is in the file)
+docker compose up -d          # PostgreSQL 17 on localhost:5432
+npm run dev                   # http://localhost:3000, admin at /admin
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The first account created at `/admin` becomes the `superadmin`. Create it before the site is reachable from the internet.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Command | What it does |
+|---------|--------------|
+| `npm run dev` / `build` / `start` | Next.js |
+| `npm run lint` | ESLint |
+| `npm run generate:types` | Regenerate `src/payload-types.ts` after changing collections |
+| `npm run generate:importmap` | Regenerate the Payload admin import map |
+| `npm test` | Run all black-box suites in a disposable environment |
+| `npm test -- catalog` | Run one suite (`access` or `catalog`) |
 
-## Learn More
+`npm test` needs `docker compose up -d`. It creates a throwaway database (`ebookstore_test`) and temp upload folders, starts a server on port 3100, and removes everything afterwards. It never touches the development database.
 
-To learn more about Next.js, take a look at the following resources:
+## Project layout
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```
+src/access/        roles and access-control helpers
+src/collections/   Payload collections (users, categories, covers, books, book-files)
+src/fields/        reusable Payload fields
+src/lib/           pure helpers (slugify, currency, upload paths)
+scripts/           test runner and black-box test suites
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Conventions and decisions
 
-## Deploy on Vercel
+- **English only** in code, data and UI. Multi-language comes later through i18n.
+- **Payload CLI** runs with `--disable-transpile` (Node strips TypeScript natively) because `tsx` 4.23.15 breaks `undici` on Node 22.24. Consequence: relative imports inside files loaded by `payload.config.ts` must include the `.ts` extension.
+- **Prices** are explicit per currency (IDR in whole rupiah, USD in cents). There is no automatic conversion, so the price shown is the price charged. See `src/lib/currency.ts`.
+- **Ebook files are private.** Only staff can read them today. Buyers get access through entitlements in phase 3. Files are never served statically and never use `disablePayloadAccessControl`.
+- Queries made on behalf of a user must use the Payload Local API with `overrideAccess: false` and pass `user`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Status
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Phase 1 (setup, auth, roles, catalog data, private storage) is in progress: scaffold, users and roles, and catalog collections are done. Private object storage (Cloudflare R2) is next.

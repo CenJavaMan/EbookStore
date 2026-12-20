@@ -10,7 +10,7 @@
     "generate:importmap": "cross-env NODE_OPTIONS=\"--no-deprecation --disable-warning=MODULE_TYPELESS_PACKAGE_JSON\" payload generate:importmap --disable-transpile",
     "generate:types": "cross-env NODE_OPTIONS=\"--no-deprecation --disable-warning=MODULE_TYPELESS_PACKAGE_JSON\" payload generate:types --disable-transpile",
     "payload": "cross-env NODE_OPTIONS=\"--no-deprecation --disable-warning=MODULE_TYPELESS_PACKAGE_JSON\" payload --disable-transpile",
-    "test:access": "node scripts/test-access.mjs"
+    "test": "node scripts/run-tests.mjs"
   },
   "dependencies": {
     "@payloadcms/db-postgres": "3.97.0",

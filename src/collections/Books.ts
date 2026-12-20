@@ -1,0 +1,203 @@
+import {
+  ValidationError,
+  type CollectionConfig,
+  type ArrayFieldValidation,
+  type NumberFieldSingleValidation,
+  type TextFieldSingleValidation,
+  type Where,
+} from 'payload'
+
+import { hasRole, isStaff } from '../access/index.ts'
+import { slugField } from '../fields/slug.ts'
+import { CURRENCIES, isCurrency } from '../lib/currency.ts'
+
+const validateAmount: NumberFieldSingleValidation = (value) =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0
+    ? true
+    : 'Amount must be a whole number of 0 or more. IDR: whole rupiah. USD: cents.'
+
+const validatePrices: ArrayFieldValidation = (value) => {
+  const rows = Array.isArray(value) ? (value as { currency?: unknown }[]) : []
+  if (rows.length < 1) return 'Add at least one price.'
+  const currencies = rows.map((row) => row.currency)
+  if (!currencies.every(isCurrency)) return 'Unsupported currency.'
+  if (new Set(currencies).size !== currencies.length) return 'Each currency can only be listed once.'
+  return true
+}
+
+const validatePageCount: NumberFieldSingleValidation = (value) =>
+  value == null || (Number.isInteger(value) && value > 0) ? true : 'Page count must be a positive whole number.'
+
+const validateIsbn: TextFieldSingleValidation = (value) =>
+  !value || /^(?:\d{9}[\dX]|\d{13})$/.test(value)
+    ? true
+    : 'ISBN must be 10 or 13 characters (digits, final character of an ISBN-10 may be X).'
+
+const validateLanguage: TextFieldSingleValidation = (value) =>
+  typeof value === 'string' && /^[a-z]{2}$/.test(value)
+    ? true
+    : 'Use a two-letter ISO 639-1 language code, e.g. "en".'
+
+export const Books: CollectionConfig = {
+  slug: 'books',
+  admin: {
+    group: 'Catalog',
+    useAsTitle: 'title',
+    defaultColumns: ['title', 'authors', 'status', 'updatedAt'],
+  },
+  access: {
+    // Guests and buyers see published books only. Staff see everything.
+    read: ({ req: { user } }): boolean | Where =>
+      hasRole(user, 'superadmin', 'owner') ? true : { status: { equals: 'published' } },
+    create: isStaff,
+    update: isStaff,
+    delete: isStaff,
+  },
+  hooks: {
+    beforeChange: [
+      // A book can only go live when it can actually be sold.
+      async ({ data, originalDoc, req }) => {
+        const status = data.status ?? originalDoc?.status
+        if (status !== 'published') return data
+
+        const cover = 'cover' in data ? data.cover : originalDoc?.cover
+        const errors: { message: string; path: string }[] = []
+        if (!cover) errors.push({ message: 'A cover is required to publish.', path: 'cover' })
+
+        let fileCount = 0
+        if (originalDoc?.id) {
+          const result = await req.payload.count({
+            collection: 'book-files',
+            where: { book: { equals: originalDoc.id } },
+            overrideAccess: true,
+            req,
+          })
+          fileCount = result.totalDocs
+        }
+        if (fileCount === 0) {
+          errors.push({
+            message: 'Save the book as a draft and upload at least one ebook file (PDF or EPUB) before publishing.',
+            path: 'status',
+          })
+        }
+        if (errors.length) throw new ValidationError({ collection: 'books', errors, req })
+
+        if (!data.publishedAt && !originalDoc?.publishedAt) data.publishedAt = new Date().toISOString()
+        return data
+      },
+    ],
+    beforeDelete: [
+      // Files must go first: book_files.book is required and cannot be nulled by the database.
+      async ({ id, req }) => {
+        await req.payload.delete({
+          collection: 'book-files',
+          where: { book: { equals: id } },
+          overrideAccess: true,
+          context: { cascadeFromBook: true },
+          req,
+        })
+      },
+    ],
+  },
+  fields: [
+    { name: 'title', type: 'text', required: true, maxLength: 200 },
+    slugField('title'),
+    {
+      name: 'authors',
+      type: 'text',
+      hasMany: true,
+      required: true,
+      minRows: 1,
+      maxRows: 10,
+      maxLength: 120,
+    },
+    { name: 'description', type: 'textarea', required: true, maxLength: 5000 },
+    {
+      name: 'prices',
+      type: 'array',
+      required: true,
+      minRows: 1,
+      maxRows: CURRENCIES.length,
+      labels: { singular: 'Price', plural: 'Prices' },
+      validate: validatePrices,
+      admin: {
+        description:
+          'One price per currency, set explicitly (no automatic conversion). IDR in whole rupiah (149000 = Rp149.000), USD in cents (999 = $9.99).',
+      },
+      fields: [
+        {
+          type: 'row',
+          fields: [
+            {
+              name: 'currency',
+              type: 'select',
+              required: true,
+              options: CURRENCIES.map((currency) => ({ label: currency, value: currency })),
+            },
+            { name: 'amount', type: 'number', required: true, min: 0, validate: validateAmount },
+          ],
+        },
+      ],
+    },
+    {
+      name: 'categories',
+      type: 'relationship',
+      relationTo: 'categories',
+      hasMany: true,
+    },
+    { name: 'cover', type: 'upload', relationTo: 'covers' },
+    {
+      type: 'row',
+      fields: [
+        {
+          name: 'language',
+          type: 'text',
+          required: true,
+          defaultValue: 'en',
+          maxLength: 2,
+          validate: validateLanguage,
+          admin: { description: 'ISO 639-1 code, e.g. en' },
+        },
+        { name: 'pageCount', type: 'number', min: 1, validate: validatePageCount },
+      ],
+    },
+    {
+      type: 'row',
+      fields: [
+        { name: 'publisher', type: 'text', maxLength: 120 },
+        {
+          name: 'isbn',
+          type: 'text',
+          maxLength: 13,
+          validate: validateIsbn,
+          hooks: {
+            beforeValidate: [
+              ({ value }) =>
+                typeof value === 'string' && value.trim()
+                  ? value.replace(/[\s-]/g, '').toUpperCase()
+                  : undefined,
+            ],
+          },
+          admin: { description: 'Hyphens and spaces are removed automatically.' },
+        },
+      ],
+    },
+    {
+      name: 'status',
+      type: 'select',
+      required: true,
+      defaultValue: 'draft',
+      index: true,
+      options: [
+        { label: 'Draft', value: 'draft' },
+        { label: 'Published', value: 'published' },
+      ],
+      admin: { position: 'sidebar' },
+    },
+    {
+      name: 'publishedAt',
+      type: 'date',
+      admin: { position: 'sidebar', readOnly: true, date: { pickerAppearance: 'dayAndTime' } },
+    },
+  ],
+}

@@ -26,6 +26,7 @@ const validateRole: SelectFieldSingleValidation = async (value, { id, req }) => 
 export const Users: CollectionConfig = {
   slug: 'users',
   admin: {
+    group: 'Accounts',
     useAsTitle: 'email',
     defaultColumns: ['email', 'name', 'role', 'createdAt'],
   },
