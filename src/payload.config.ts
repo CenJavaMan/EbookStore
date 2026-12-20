@@ -7,6 +7,8 @@ import sharp from 'sharp'
 
 import { Users } from './collections/Users.ts'
 
+const serverURL = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'
+
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
@@ -17,6 +19,10 @@ export default buildConfig({
       baseDir: path.resolve(dirname),
     },
   },
+  serverURL,
+  // Cookie-authenticated requests are only accepted from our own origin.
+  cors: [serverURL],
+  csrf: [serverURL],
   collections: [Users],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
