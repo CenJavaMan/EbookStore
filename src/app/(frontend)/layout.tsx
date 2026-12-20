@@ -25,7 +25,10 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: t.siteName, template: `%s | ${t.siteName}` },
     description: t.siteDescription,
     applicationName: t.siteName,
-    icons: { icon: '/icon.svg' },
+    icons: {
+      icon: [{ url: '/icon.svg', type: 'image/svg+xml' }, { url: '/favicon.ico', sizes: 'any' }],
+      apple: '/apple-icon.png',
+    },
     ...(isDemoMode() ? { robots: { index: false, follow: false } } : {}),
   }
 }

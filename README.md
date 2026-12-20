@@ -10,7 +10,7 @@ The catalog is limited to culinary and food ebooks. This is a content and copy d
 
 ## Brand
 
-The store is called **Cookshelf**. The logo is a chef's toque on an open cookbook (`src/components/brand/logo.tsx`, `public/icon.svg`, generated `favicon.ico` and `apple-icon.png`). The palette is warm cream with a terracotta accent (tokens in `src/app/(frontend)/globals.css`), headings use Fraunces. The admin panel shows the same logo through `admin.components.graphics` in `payload.config.ts`. Category icons on the home page are picked from keywords in the category slug (`src/components/store/category-icon.tsx`).
+The store is called **Cookshelf**. The logo is a chef's toque on an open cookbook (`src/components/brand/logo.tsx`, `public/icon.svg`, plus `favicon.ico` and `apple-icon.png` in `public/`, generated from the SVG). The palette is warm cream with a terracotta accent (tokens in `src/app/(frontend)/globals.css`), headings use Fraunces. The admin panel shows the same logo through `admin.components.graphics` in `payload.config.ts`. Category icons on the home page are picked from keywords in the category slug (`src/components/store/category-icon.tsx`).
 
 ## Roles
 
