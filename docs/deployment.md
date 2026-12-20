@@ -41,10 +41,10 @@ for example `cookshelf-demo`, keeps things tidy and is required once real custom
    the build command comes from `vercel.json` (`node scripts/deploy-build.mjs`).
 4. **Do not click Deploy yet.** Add the database and variables first (steps 3 and 4), or the first build fails
    on purpose with a list of what is missing.
-5. Settings → Git → **Production Branch**: set it to the branch you want live. Nothing is merged to `main`
-   yet, so use `pr6-accounts-cart` for now. Pushes to any other branch are skipped on purpose
-   (`ignoreCommand` in `vercel.json`) so they can never build against the production database.
-   When you later merge to `main`, change the Production Branch back to `main`.
+5. Settings → Git → **Production Branch**: keep it on `main`. Every merge to `main` deploys to production and
+   runs the migrations. Pushes to any other branch are skipped on purpose (`ignoreCommand` in `vercel.json`,
+   which compares `VERCEL_GIT_COMMIT_REF` with `main`) so they can never build against the production
+   database. Do not use `VERCEL_ENV` there: it is empty in the ignored build step, which skips every build.
 6. Settings → General → Node.js Version: **22.x** (also pinned in `package.json`).
 
 ### 3. Neon database
