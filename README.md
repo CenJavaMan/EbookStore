@@ -18,6 +18,14 @@ Buyers check out from the cart. The server builds the order from the stored cart
 transaction; unpaid orders expire after 24 hours and only the `buyer` role can buy. Orders, order lines and
 entitlements cannot be written through the API. Details: [docs/orders.md](docs/orders.md). Payment comes in the next step.
 
+## Dummy data for trying things out
+
+`npm run seed:demo` adds the demo books; `npm run seed:activity` then adds 38 dummy customers with carts, about
+130 orders in every state (paid, waiting, expired, cancelled, failed, refunded, paid too late), their payments and
+events, library entries and a few books in unusual states, spread over the last 90 days.
+`npm run seed:activity -- --remove` deletes only what it created. A database that is not on this machine is refused
+without `--allow-remote`.
+
 ## Admin panel and sales dashboard
 
 The admin panel is themed for Cookshelf (light and dark) and built around the owner's day: a home page with quick actions and "needs your attention", readable lists, and helpers on the book form. Details: [docs/admin.md](docs/admin.md).
