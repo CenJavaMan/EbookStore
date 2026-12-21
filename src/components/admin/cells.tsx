@@ -23,6 +23,8 @@ const STATUS: Record<string, { tone: Tone; label: string }> = {
   cancelled: { tone: 'muted', label: 'Cancelled' },
   refunded: { tone: 'muted', label: 'Refunded' },
   revoked: { tone: 'muted', label: 'Revoked' },
+  want_to_read: { tone: 'warn', label: 'Want to read' },
+  finished: { tone: 'good', label: 'Finished' },
 }
 
 /** A coloured pill for a status value. Shared with the home page and the sales view. */

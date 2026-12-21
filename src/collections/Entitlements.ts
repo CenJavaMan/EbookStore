@@ -58,5 +58,18 @@ export const Entitlements: CollectionConfig = {
     },
     { name: 'grantedAt', type: 'date', required: true, label: 'Granted', admin: { date: { pickerAppearance: 'dayAndTime' }, components: { Cell: cell('DateTimeCell') } } },
     { name: 'revokedAt', type: 'date', admin: { date: { pickerAppearance: 'dayAndTime' } } },
+    // The reader's own bookkeeping. Set only by the storefront for the signed-in owner of the book; it is kept
+    // when a book is refunded and bought again.
+    {
+      name: 'shelf',
+      type: 'select',
+      label: 'Reading list',
+      options: [
+        { label: 'Want to read', value: 'want_to_read' },
+        { label: 'Finished', value: 'finished' },
+      ],
+      admin: { readOnly: true },
+    },
+    { name: 'downloadedAt', type: 'date', label: 'Last download', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } },
   ],
 }

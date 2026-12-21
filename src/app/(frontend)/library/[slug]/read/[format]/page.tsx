@@ -4,9 +4,11 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 
 import { ReaderLoader } from '@/components/reader/reader-loader'
+import { DownloadLink } from '@/components/store/download-link'
+import { ShelfButtons } from '@/components/store/shelf-buttons'
 import { getCurrentUser } from '@/lib/auth'
 import { getMessages } from '@/lib/i18n/server'
-import { getOwnedFile, isBookFormat, listFormats } from '@/lib/library'
+import { getOwnedFile, getShelf, isBookFormat, listFormats } from '@/lib/library'
 
 export async function generateMetadata({ params }: PageProps<'/library/[slug]/read/[format]'>): Promise<Metadata> {
   const { slug } = await params
@@ -23,7 +25,7 @@ export default async function ReadPage({ params }: PageProps<'/library/[slug]/re
   if (!isBookFormat(format)) notFound()
   const owned = await getOwnedFile(user, slug, format)
   if (!owned) notFound()
-  const formats = await listFormats(owned.book.id)
+  const [formats, shelf] = await Promise.all([listFormats(owned.book.id), user.role === 'buyer' ? getShelf(user, owned.book.id) : null])
   const other = formats.find((candidate) => candidate !== format)
 
   return (
@@ -38,15 +40,16 @@ export default async function ReadPage({ params }: PageProps<'/library/[slug]/re
           <h1 className="truncate text-lg font-semibold leading-tight">{owned.book.title}</h1>
           <p className="truncate text-xs text-muted-foreground">{owned.book.authors?.join(', ')} · {format.toUpperCase()}</p>
         </div>
+        {user.role === 'buyer' && <ShelfButtons bookId={owned.book.id} title={owned.book.title} shelf={shelf} t={t} />}
         {other && (
           <Link href={`/library/${slug}/read/${other}`} className={pill}>
             {t.reader.openAs.replace('{format}', other.toUpperCase())}
           </Link>
         )}
-        <a href={`/library/${slug}/download/${format}`} className={pill}>
+        <DownloadLink href={`/library/${slug}/download/${format}`} className={pill}>
           <Download className="size-4" aria-hidden />
           {t.downloadFormat(format.toUpperCase())}
-        </a>
+        </DownloadLink>
       </div>
       <div className="min-h-0 flex-1">
         <ReaderLoader format={format} slug={slug} fileUrl={`/library/${slug}/file/${format}`} labels={t.reader} loginHref={`/login?next=${encodeURIComponent(here)}`} />

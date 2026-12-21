@@ -3,6 +3,18 @@
 A buyer's **library** (`/library`) lists every book they own, with buttons to **read** it in the browser and to
 **download** it as PDF or EPUB. One purchase unlocks both formats.
 
+## Reading lists
+
+Each owned book can be marked **Want to read** or **Finished** (one or the other; pressing the active button removes
+it), on the library page and at the top of the reader. **Downloaded** is recorded automatically when a download link
+is used, with the date. The tabs above the list (All, Want to read, Finished, Downloaded) filter it; the choice is in
+the address (`/library?shelf=finished`), so it can be bookmarked.
+
+The data lives on the ownership row (`entitlements.shelf`, `entitlements.downloadedAt`, migration
+`reading_shelves`), is written only by server code after checking that the signed-in account owns the book, and
+survives a refund followed by a new purchase. The buttons are plain forms, so they work without JavaScript. These are
+for owned books only; there is no wishlist for books not yet bought.
+
 ## Who owns what
 
 Ownership is an **active entitlement** (created when a verified payment arrives, revoked on refund; see

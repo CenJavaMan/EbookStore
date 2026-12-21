@@ -1,5 +1,5 @@
 import { getCurrentUser } from '@/lib/auth'
-import { getOwnedFile } from '@/lib/library'
+import { getOwnedFile, markDownloaded } from '@/lib/library'
 import { createBookFileUrl } from '@/lib/storage/signed-url'
 
 const NO_STORE = { 'Cache-Control': 'no-store' }
@@ -23,5 +23,7 @@ export async function GET(request: Request, { params }: RouteContext<'/library/[
   if (!owned) return new Response('Not found', { status: 404, headers: NO_STORE })
 
   const signed = await createBookFileUrl({ file: owned.file, downloadName: `${owned.book.slug}.${format}`, purpose: 'download' })
+  // Shows the book under "Downloaded" in the library. A failure here must not stop the download itself.
+  await markDownloaded(user, owned.book.id).catch((error) => console.error('Could not record a download:', error instanceof Error ? error.message : error))
   return new Response(null, { status: 302, headers: { ...NO_STORE, Location: signed.url } })
 }

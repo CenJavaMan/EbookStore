@@ -195,6 +195,25 @@ const idLib = new Session({ ...Object.fromEntries(u1.s.jar), locale: 'id' })
 const idLibPage = await idLib.get('/library')
 check('(Indonesian) title and buttons are translated', idLibPage.html.includes('Perpustakaan saya') && idLibPage.html.includes('Baca PDF') && idLibPage.html.includes('Unduh EPUB'))
 
+// --- reading lists -------------------------------------------------------------------------------------
+console.log('\nWant to read, finished, downloaded')
+const shelfForm = (bookId, shelf) => (f) => hasField('bookId', bookId)(f) && hasField('shelf', shelf)(f)
+const rowOf = async (userId, bookId) => (await sql('select shelf, downloaded_at from entitlements where user_id = $1 and book_id = $2', [userId, bookId]))[0]
+check('downloading a book earlier in this test was recorded', (await rowOf(u1.id, A.id)).downloaded_at !== null)
+await submitForm(u1.s, '/library', shelfForm(A.id, 'want_to_read'))
+check('"Want to read" is saved for this buyer', (await rowOf(u1.id, A.id)).shelf === 'want_to_read')
+await submitForm(u1.s, '/library', shelfForm(A.id, 'finished'))
+check('"Finished" replaces it', (await rowOf(u1.id, A.id)).shelf === 'finished')
+const finishedTab = (await u1.s.get('/library?shelf=finished')).html
+check('the Finished filter lists only finished books', finishedTab.includes('Alpha Tales') && !finishedTab.includes('Beta Guide'))
+const downloadedTab = (await u1.s.get('/library?shelf=downloaded')).html
+check('the Downloaded filter lists downloaded books with the date', downloadedTab.includes('Alpha Tales') && downloadedTab.includes('Downloaded '))
+await submitForm(u1.s, '/library', shelfForm(A.id, 'none'))
+check('pressing the active button takes the book off the list', (await rowOf(u1.id, A.id)).shelf === null)
+const stolen = (await u1.s.get('/library')).html
+await submitForm(u2.s, '/library', shelfForm(A.id, 'finished'), {}, { page: { html: stolen } }).catch(() => null)
+check("another account cannot mark someone else's book", (await rowOf(u1.id, A.id)).shelf === null)
+
 // --- unpublished books stay available to those who paid -------------------------------------------------
 console.log('\nUnpublished books and refunds')
 const unpublish = await api(`/api/books/${B.id}`, { method: 'PATCH', token: ownerToken, body: { status: 'draft' } })

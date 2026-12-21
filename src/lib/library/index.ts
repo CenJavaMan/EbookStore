@@ -14,7 +14,11 @@ export type BookFormat = (typeof BOOK_FORMATS)[number]
 export const isBookFormat = (value: unknown): value is BookFormat =>
   typeof value === 'string' && (BOOK_FORMATS as readonly string[]).includes(value)
 
-export type LibraryBook = { book: CatalogBook; formats: BookFormat[]; grantedAt: string }
+export const SHELVES = ['want_to_read', 'finished'] as const
+export type Shelf = (typeof SHELVES)[number]
+export const isShelf = (value: unknown): value is Shelf => typeof value === 'string' && (SHELVES as readonly string[]).includes(value)
+
+export type LibraryBook = { book: CatalogBook; formats: BookFormat[]; grantedAt: string; shelf: Shelf | null; downloadedAt: string | null }
 
 /**
  * The books this account owns, newest purchase first.
@@ -61,8 +65,41 @@ export async function listLibrary(user: User): Promise<LibraryBook[]> {
     const book = byId.get(id)
     if (!book) return []
     const formats = BOOK_FORMATS.filter((format) => formatsOf.get(id)?.includes(format))
-    return [{ book: toCatalogBook(book), formats, grantedAt: row.grantedAt }]
+    return [{ book: toCatalogBook(book), formats, grantedAt: row.grantedAt, shelf: isShelf(row.shelf) ? row.shelf : null, downloadedAt: row.downloadedAt ?? null }]
   })
+}
+
+/** The user's ownership row for a book, only while it is active (never for a refunded or unknown book). */
+async function activeEntitlement(userId: number, bookId: number) {
+  const payload = await getPayload({ config })
+  const found = await payload.find({
+    collection: 'entitlements',
+    where: { and: [{ user: { equals: userId } }, { book: { equals: bookId } }, { status: { equals: 'active' } }] },
+    limit: 1,
+    depth: 0,
+    overrideAccess: true,
+  })
+  return { payload, entitlement: found.docs[0] ?? null }
+}
+
+/** Puts a book on the user's "want to read" or "finished" list, or takes it off (null). Owned books only. */
+export async function setShelf(user: User, bookId: number, shelf: Shelf | null): Promise<boolean> {
+  const { payload, entitlement } = await activeEntitlement(user.id, bookId)
+  if (!entitlement) return false
+  await payload.update({ collection: 'entitlements', id: entitlement.id, data: { shelf }, overrideAccess: true })
+  return true
+}
+
+export async function getShelf(user: User, bookId: number): Promise<Shelf | null> {
+  const { entitlement } = await activeEntitlement(user.id, bookId)
+  return entitlement && isShelf(entitlement.shelf) ? entitlement.shelf : null
+}
+
+/** Remembers that the owner saved a copy of the book. Does nothing for accounts that do not own it. */
+export async function markDownloaded(user: User, bookId: number, now: Date = new Date()): Promise<void> {
+  const { payload, entitlement } = await activeEntitlement(user.id, bookId)
+  if (!entitlement) return
+  await payload.update({ collection: 'entitlements', id: entitlement.id, data: { downloadedAt: now.toISOString() }, overrideAccess: true })
 }
 
 export type OwnedFile = { book: Pick<Book, 'id' | 'slug' | 'title' | 'authors'>; file: BookFile }

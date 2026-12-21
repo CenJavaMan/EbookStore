@@ -399,6 +399,8 @@ export interface Entitlement {
   status: 'active' | 'revoked';
   grantedAt: string;
   revokedAt?: string | null;
+  shelf?: ('want_to_read' | 'finished') | null;
+  downloadedAt?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -695,6 +697,8 @@ export interface EntitlementsSelect<T extends boolean = true> {
   status?: T;
   grantedAt?: T;
   revokedAt?: T;
+  shelf?: T;
+  downloadedAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }
