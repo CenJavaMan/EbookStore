@@ -12,6 +12,7 @@
     "payload": "cross-env NODE_OPTIONS=\"--no-deprecation --disable-warning=MODULE_TYPELESS_PACKAGE_JSON\" payload --disable-transpile",
     "test": "node scripts/run-tests.mjs",
     "storage:check": "node scripts/check-storage.mjs",
+    "storage:cors": "node scripts/storage-cors.mjs",
     "seed:demo": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/seed-demo.mjs",
     "seed:activity": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/seed-activity.mjs",
     "deploy:build": "node scripts/deploy-build.mjs",

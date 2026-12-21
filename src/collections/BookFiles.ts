@@ -38,7 +38,7 @@ const downloadEndpoint: Endpoint = {
 
     // Ownership is checked explicitly below, so the lookup itself bypasses collection access.
     const file = await req.payload
-      .findByID({ collection: 'book-files', id, depth: 0, overrideAccess: true })
+      .findByID({ collection: 'book-files', id, depth: 0, overrideAccess: true, showHiddenFields: true })
       .catch(() => null)
     const bookId = file ? relationId(file.book) : undefined
     if (!file || bookId === undefined) return json({ error: 'File not found.' }, 404)

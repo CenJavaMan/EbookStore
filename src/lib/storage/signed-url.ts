@@ -24,9 +24,11 @@ export const getClient = () => (client ??= new S3Client(s3ClientConfig))
 /**
  * Object key of a book file. Mirrors @payloadcms/storage-s3: the plugin stores the
  * collection prefix in the document's `prefix` field, and uses it as-is when it already
- * sits inside the collection prefix, otherwise nests it beneath.
+ * sits inside the collection prefix, otherwise nests it beneath. Files uploaded straight
+ * from the browser additionally sit in their own folder, recorded in the hidden
+ * `_objectKey` field (so read the document with `showHiddenFields: true`).
  */
-export const bookFileKey = (doc: { filename?: string | null; prefix?: string | null }): string => {
+export const bookFileKey = (doc: { filename?: string | null; prefix?: string | null; _objectKey?: string | null }): string => {
   if (!doc.filename) throw new Error('Book file has no filename.')
   const prefix = doc.prefix?.replace(/^\/+|\/+$/g, '')
   const folder = !prefix
@@ -34,7 +36,8 @@ export const bookFileKey = (doc: { filename?: string | null; prefix?: string | n
     : prefix === BOOK_FILES_PREFIX || prefix.startsWith(`${BOOK_FILES_PREFIX}/`)
       ? prefix
       : `${BOOK_FILES_PREFIX}/${prefix}`
-  return `${folder}/${doc.filename}`
+  const own = doc._objectKey?.replace(/^\/+|\/+$/g, '')
+  return [folder, own, doc.filename].filter(Boolean).join('/')
 }
 
 /** Makes a value safe to put inside a Content-Disposition filename. */
@@ -50,7 +53,7 @@ export const safeDownloadName = (name: string): string =>
 export type SignedFileUrl = { url: string; expiresIn: number; expiresAt: string }
 
 export async function createBookFileUrl(args: {
-  file: { filename?: string | null; prefix?: string | null; mimeType?: string | null }
+  file: { filename?: string | null; prefix?: string | null; _objectKey?: string | null; mimeType?: string | null }
   /** Name the browser should save the file as, e.g. "clean-code.pdf". */
   downloadName: string
   purpose: SignedUrlPurpose

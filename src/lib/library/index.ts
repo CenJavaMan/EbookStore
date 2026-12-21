@@ -121,6 +121,7 @@ export async function getOwnedFile(user: User, slug: string, format: string): Pr
     limit: 1,
     depth: 0,
     overrideAccess: true,
+    showHiddenFields: true, // the object's storage folder (_objectKey) is a hidden field
   })
   const file = files.docs[0]
   return file ? { book: { id: book.id, slug: book.slug, title: book.title, authors: book.authors }, file } : null

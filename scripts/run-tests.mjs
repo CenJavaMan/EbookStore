@@ -140,6 +140,7 @@ const env = {
         S3_ACCESS_KEY_ID: S3_KEY,
         S3_SECRET_ACCESS_KEY: S3_SECRET,
         S3_REGION: 'auto',
+        S3_DIRECT_UPLOADS: 'true', // so the upload-address access rules are tested
       }),
 }
 

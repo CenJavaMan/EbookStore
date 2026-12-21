@@ -28,7 +28,8 @@ without `--allow-remote`.
 
 ## Admin panel and sales dashboard
 
-The admin panel is themed for Cookshelf (light and dark) and built around the owner's day: a home page with quick actions and "needs your attention", readable lists, and helpers on the book form. Details: [docs/admin.md](docs/admin.md).
+Owners add a book on one screen (`/admin/add-book`), including large PDF and EPUB files uploaded straight to the
+bucket (see [docs/storage.md](docs/storage.md)). The admin panel is themed for Cookshelf (light and dark) and built around the owner's day: a home page with quick actions and "needs your attention", readable lists, and helpers on the book form. Details: [docs/admin.md](docs/admin.md).
 
 Owners and administrators get a sales report in the admin panel (net revenue per currency, refunds, best sellers, periods) and a CSV export for the accountant. Details: [docs/reports.md](docs/reports.md).
 

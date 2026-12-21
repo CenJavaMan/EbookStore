@@ -94,6 +94,41 @@ const CSS = `
 
 .cs-scroll { overflow-x: auto; max-width: 100%; }
 .cs-columns > * { min-width: 0; }
+.cs-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+@media (min-width: 1100px) { .cs-form { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); } }
+.cs-form__column { display: flex; flex-direction: column; gap: 1.25rem; border: 0; margin: 0; padding: 0; min-width: 0; }
+.cs-sales .cs-form section, .cs-form details { display: flex; flex-direction: column; gap: 1rem; }
+.cs-form details summary { cursor: pointer; font-weight: 700; }
+.cs-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.9rem; }
+.cs-field { display: flex; flex-direction: column; gap: 0.35rem; }
+.cs-field__label { font-weight: 600; font-size: 0.9rem; }
+.cs-form input:not([type='checkbox']):not([type='file']), .cs-form textarea { width: 100%; padding: 0.55rem 0.75rem; border-radius: var(--style-radius-s); border: 1px solid var(--theme-elevation-200); background: var(--theme-input-bg, var(--theme-elevation-0)); color: var(--theme-text); font: inherit; }
+.cs-form input:focus-visible, .cs-form textarea:focus-visible { outline: var(--accessibility-outline); outline-offset: 1px; }
+.cs-error { color: var(--theme-error-600); font-size: 0.82rem; font-weight: 600; }
+.cs-alert { margin: 0; padding: 0.7rem 0.9rem; border-radius: var(--style-radius-s); background: var(--theme-error-100); color: var(--theme-error-750); font-size: 0.9rem; }
+.cs-chips { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.cs-chip { display: inline-flex; align-items: center; padding: 0.3rem 0.85rem; border-radius: 999px; border: 1px solid var(--theme-elevation-200); font-size: 0.85rem; cursor: pointer; }
+.cs-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.cs-chip:focus-within { outline: var(--accessibility-outline); }
+.cs-chip.is-on { background: var(--cs-primary); border-color: var(--cs-primary); color: var(--cs-on-primary); }
+.cs-drop { position: relative; display: flex; align-items: center; gap: 0.9rem; min-height: 4.75rem; padding: 0.8rem 1rem; border: 2px dashed var(--theme-elevation-250); border-radius: var(--style-radius-m); background: var(--theme-elevation-0); cursor: pointer; transition: border-color 0.15s, background-color 0.15s; }
+.cs-drop:hover, .cs-drop.is-over { border-color: var(--cs-primary); background: var(--cs-primary-soft); }
+.cs-drop.has-file { border-style: solid; border-color: var(--theme-success-500); }
+.cs-drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.cs-drop:focus-within { outline: var(--accessibility-outline); }
+.cs-drop__preview { width: 3rem; height: 4.5rem; object-fit: cover; border-radius: 4px; flex-shrink: 0; }
+.cs-drop__text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.cs-progress { height: 6px; border-radius: 3px; background: var(--theme-elevation-150); overflow: hidden; }
+.cs-progress span { display: block; height: 100%; background: var(--cs-primary); transition: width 0.2s; }
+.cs-progress span.is-failed { background: var(--theme-error-500); }
+.cs-check-line { display: flex; gap: 0.7rem; align-items: flex-start; cursor: pointer; }
+.cs-check-line input { width: 1.1rem; height: 1.1rem; margin-top: 0.15rem; accent-color: var(--cs-primary); }
+.cs-check-line span span { display: block; }
+.cs-button--wide { justify-content: center; width: 100%; height: 2.9rem; font-size: 1rem; }
+.cs-secondary { display: inline-flex; align-items: center; height: 2.4rem; padding: 0 1.1rem; border-radius: 999px; border: 1px solid var(--theme-elevation-200); color: var(--theme-text); text-decoration: none; font-weight: 600; font-size: 0.9rem; }
+.cs-done { display: flex; flex-direction: column; gap: 0.6rem; padding: 2rem; border: 1px solid var(--theme-success-500); border-radius: var(--style-radius-m); background: var(--theme-success-50); }
+.cs-done__links { display: flex; flex-wrap: wrap; gap: 0.7rem; margin-top: 0.6rem; }
+
 .cs-table { width: 100%; border-collapse: collapse; }
 .cs-table th, .cs-table td { text-align: left; padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--theme-elevation-150); vertical-align: middle; }
 .cs-table th { font-size: 0.72rem; color: var(--theme-elevation-700); text-transform: uppercase; letter-spacing: 0.05em; }

@@ -38,7 +38,7 @@ export async function OwnerHome({ user, payload }: ServerProps) {
   if (attention.publishedWithoutEpub > 0) todo.push({ tone: 'info', text: `${attention.publishedWithoutEpub} published ${attention.publishedWithoutEpub === 1 ? 'book has' : 'books have'} no EPUB, which reads best on phones.`, href: '/admin/collections/book-files/create', cta: 'Add an EPUB' })
 
   const actions: { href: string; title: string; hint: string; external?: boolean }[] = [
-    { href: '/admin/collections/books/create', title: 'Add a book', hint: 'Create a new title' },
+    { href: '/admin/add-book', title: 'Add a book', hint: 'Details, price and files at once' },
     { href: '/admin/collections/orders', title: 'Orders', hint: 'See who bought what' },
     { href: '/admin/sales', title: 'Sales report', hint: 'Revenue, refunds, best sellers' },
     { href: '/', title: 'Open the store', hint: 'See what customers see', external: true },

@@ -101,7 +101,7 @@ console.log('Admin home')
 const home = (await staff.get('/admin')).html
 const homeText = text(home)
 check('it greets the owner by first name', /Good (morning|afternoon|evening), Dewi/.test(homeText), homeText.slice(0, 120))
-check('quick actions for the common jobs, linking to the right places', ['/admin/collections/books/create', '/admin/collections/orders', '/admin/sales'].every((href) => home.includes(`href="${href}"`)) && home.includes('Open the store') && home.includes('Add a book'))
+check('quick actions for the common jobs, linking to the right places', ['/admin/add-book', '/admin/collections/orders', '/admin/sales'].every((href) => home.includes(`href="${href}"`)) && home.includes('Open the store') && home.includes('Add a book'))
 check('the store link opens in a new tab safely', /href="\/"[^>]*target="_blank"[^>]*rel="noopener"|target="_blank"[^>]*rel="noopener"[^>]*href="\/"/.test(home))
 const actions = home.slice(home.indexOf('aria-label="Quick actions"'), home.indexOf('</nav>', home.indexOf('aria-label="Quick actions"')))
 check('an owner is not offered the accounts shortcut (superadmin only)', actions.includes('Add a book') && !actions.includes('Customers and staff'))
@@ -177,6 +177,15 @@ const guestHome = text((await new Session({ locale: 'en' }).get('/admin')).html)
 check('a guest sees none of it either', !guestHome.includes('Latest orders') && !guestHome.includes('Net revenue'))
 const cssRes = await staff.get('/admin')
 check('the admin pages carry no secrets or storage addresses', !/X-Amz|PAYMENT_WEBHOOK_SECRET|PAYLOAD_SECRET/.test(cssRes.html))
+
+// --- add a book ---------------------------------------------------------------------------------------------
+console.log('\nAdd a book page and upload addresses')
+const addPage = (await staff.get('/admin/add-book')).html
+check('the owner gets the one-screen form', addPage.includes('About the book') && addPage.includes('Put it on sale now') && addPage.includes('EPUB file'))
+check('a buyer does not', !(await buyer.get('/admin/add-book')).html.includes('Put it on sale now'))
+const askUpload = (token) => api('/api/storage-s3-generate-signed-url', { method: 'POST', token, body: { collectionSlug: 'book-files', filename: 'x.pdf', filesize: 100, mimeType: 'application/pdf' } })
+const buyerLogin = await api('/api/users/login', { method: 'POST', body: { email: email('b1'), password: PASSWORD } })
+check('only staff can get an upload address for the bucket', (await askUpload(ownerToken)).status === 200 && (await askUpload(buyerLogin.json.token)).status === 403 && (await askUpload(undefined)).status === 403)
 
 await db.end()
 summary()

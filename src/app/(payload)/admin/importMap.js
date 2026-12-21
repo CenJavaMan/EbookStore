@@ -12,9 +12,10 @@ import { AdminIcon as AdminIcon_ced07981d4d8fbb32f63e37d3f4f4767 } from '../../.
 import { AdminLogo as AdminLogo_ced07981d4d8fbb32f63e37d3f4f4767 } from '../../../components/brand/admin-graphics'
 import { OwnerHome as OwnerHome_fd170be245c223027dec729bfa32f0f7 } from '../../../components/admin/owner-home'
 import { LoginNote as LoginNote_14682401db1ca12027a15a314255b5bd } from '../../../components/admin/login-note'
+import { S3ClientUploadHandler as S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24 } from '@payloadcms/storage-s3/client'
+import { AddBookView as AddBookView_fb42f02d3b1e2241d8106666559f53ce } from '../../../components/admin/add-book-view'
 import { SalesView as SalesView_12d399fc139d924b3384d97806abf2ac } from '../../../components/admin/sales-view'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
-import { S3ClientUploadHandler as S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24 } from '@payloadcms/storage-s3/client'
 
 /** @type import('payload').ImportMap */
 export const importMap = {
@@ -32,7 +33,8 @@ export const importMap = {
   "/components/brand/admin-graphics#AdminLogo": AdminLogo_ced07981d4d8fbb32f63e37d3f4f4767,
   "/components/admin/owner-home#OwnerHome": OwnerHome_fd170be245c223027dec729bfa32f0f7,
   "/components/admin/login-note#LoginNote": LoginNote_14682401db1ca12027a15a314255b5bd,
+  "@payloadcms/storage-s3/client#S3ClientUploadHandler": S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24,
+  "/components/admin/add-book-view#AddBookView": AddBookView_fb42f02d3b1e2241d8106666559f53ce,
   "/components/admin/sales-view#SalesView": SalesView_12d399fc139d924b3384d97806abf2ac,
-  "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1,
-  "@payloadcms/storage-s3/client#S3ClientUploadHandler": S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24
+  "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }

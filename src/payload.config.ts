@@ -23,8 +23,10 @@ import {
   BOOK_FILES_PREFIX,
   BUCKET,
   COVERS_PREFIX,
+  directUploadsEnabled,
   s3ClientConfig,
 } from './lib/storage/config.ts'
+import { hasRole } from './access/index.ts'
 
 assertStorageConfigured()
 
@@ -55,6 +57,7 @@ export default buildConfig({
       beforeDashboard: ['/components/admin/owner-home#OwnerHome'],
       beforeLogin: ['/components/admin/login-note#LoginNote'],
       views: {
+        addBook: { Component: '/components/admin/add-book-view#AddBookView', path: '/add-book', meta: { title: 'Add a book' } },
         sales: { Component: '/components/admin/sales-view#SalesView', path: '/sales', meta: { title: 'Sales' } },
       },
     },
@@ -90,6 +93,9 @@ export default buildConfig({
     s3Storage({
       bucket: BUCKET,
       config: s3ClientConfig,
+      // Large files go from the browser straight to the bucket (serverless hosts cap request bodies). Only staff
+      // may get an upload address; Payload also checks the collection's create/update access.
+      clientUploads: directUploadsEnabled() ? { access: ({ req }) => hasRole(req.user, 'superadmin', 'owner') } : false,
       collections: {
         // Public images, streamed through Payload (public read access) and cached by next/image.
         covers: { prefix: COVERS_PREFIX },

@@ -16,6 +16,11 @@ day. Only `owner` and `superadmin` accounts can sign in (customers use the store
   store, your account with its role, and log out. The current page is highlighted. On laptops it starts **open**
   (Payload hides its menu up to 1440px wide) and remembers if you close it; on phones it covers the page and closes
   after you pick something.
+- **Add a book** (`/admin/add-book`, from the sidebar or the home page): details, categories, prices typed the
+  normal way (`129000` rupiah, `10.99` dollars), cover, PDF, EPUB and "put it on sale now" on one screen, with upload
+  progress. It creates the book as a draft, uploads each file, then publishes, through the same API and rules as the
+  other screens; if a step fails, fix it and press the button again to continue without creating a second copy.
+  Files over 4 MB need direct uploads (see [storage.md](storage.md)). Editing an existing book still happens under Books.
 - **Lists** read like a shop, not a database:
 
   | Was | Is now |

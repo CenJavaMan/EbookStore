@@ -103,7 +103,7 @@ export async function AdminNav({ user, payload }: ServerProps) {
       </div>
 
       {staff && (
-        <Link href={`${collection('books')}/create`} className="cs-nav__add" prefetch={false}>
+        <Link href="/admin/add-book" className="cs-nav__add" prefetch={false}>
           <Plus className="cs-nav__icon" aria-hidden />
           Add a book
         </Link>

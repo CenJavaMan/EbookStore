@@ -26,7 +26,7 @@ const FORMAT_TYPES = { pdf: 'application/pdf', epub: 'application/epub+zip' } as
  * Call it only after the caller has verified that this user may have the file.
  */
 export async function streamBookFile(args: {
-  file: { filename?: string | null; prefix?: string | null; format?: string | null }
+  file: { filename?: string | null; prefix?: string | null; _objectKey?: string | null; format?: string | null }
   downloadName: string
   range: string | null
   signal?: AbortSignal

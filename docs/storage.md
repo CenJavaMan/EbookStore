@@ -62,3 +62,29 @@ Plain download links (browser navigation) do not need CORS. Reference: https://d
 - Rotate the R2 token if it is ever pasted into a chat, ticket or commit.
 - Deleting a book deletes its files from the bucket. Covers are deleted separately.
 - Backups: R2 does not version objects by default. Decide on a backup or bucket lock policy before launch (phase 6).
+
+## Large files: uploading straight to the bucket
+
+Serverless hosts cap request bodies (Vercel: 4.5 MB), so a real ebook cannot pass through the server. With
+`S3_DIRECT_UPLOADS=true` the browser uploads files over 4 MB **directly to the bucket** with a signed URL (valid 10
+minutes), then tells the server, which reads the file back, **checks its real content** (a renamed text file is
+refused) and records it. Only owners and superadmins can get an upload address. Limit: 200 MB per file, covers 5 MB.
+
+It needs the bucket to accept uploads from your site (CORS). Once per bucket:
+
+1. Run `npm run storage:cors -- https://your-site.example http://localhost:3000`. It uses the S3 settings from `.env`.
+2. Cloudflare R2 tokens limited to objects are refused; the script then prints the rules. Paste them in the
+   Cloudflare dashboard: **R2 → your bucket → Settings → CORS policy**.
+3. Set `S3_DIRECT_UPLOADS=true` (locally in `.env`, on Vercel as an environment variable) and redeploy.
+
+Do it in that order: the switch also changes the admin's own upload fields to upload directly.
+
+Notes:
+
+- Files uploaded this way live in their own folder (`book-files/<random>/name.pdf`); the hidden `_objectKey` field
+  records it. Read a book file with `showHiddenFields: true` before building its key (`bookFileKey`).
+- The S3 client only adds checksums when a request requires them (`requestChecksumCalculation: 'WHEN_REQUIRED'`),
+  otherwise presigned uploads are refused with `BadDigest`.
+- A refused or replaced upload can leave its object behind in the bucket; nothing cleans those up yet.
+- The server downloads the file once to inspect it, so very large files need a few seconds of function time.
+
