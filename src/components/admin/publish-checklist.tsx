@@ -1,12 +1,15 @@
 import Link from 'next/link'
 import type { UIFieldServerProps } from 'payload'
 
+import { adminText } from './i18n'
+
 /**
  * Sidebar card on the book form: what is done and what is missing before the book can go on sale. It mirrors the
  * rules the server enforces when you press Publish (a cover and at least one ebook file), plus the things a
  * customer would notice (a price, a description, an EPUB for phone readers).
  */
-export async function PublishChecklist({ data, id, payload }: UIFieldServerProps) {
+export async function PublishChecklist({ data, id, payload, i18n }: UIFieldServerProps) {
+  const t = adminText(i18n.language)
   const saved = id !== undefined && id !== null
   let formats: string[] = []
   if (saved) {
@@ -15,31 +18,32 @@ export async function PublishChecklist({ data, id, payload }: UIFieldServerProps
   }
   const prices = Array.isArray(data?.prices) ? data.prices.length : 0
   const items: { ok: boolean; label: string; required: boolean }[] = [
-    { ok: Boolean(data?.cover), label: 'Cover image', required: true },
-    { ok: formats.length > 0, label: 'At least one ebook file', required: true },
-    { ok: prices > 0, label: 'A price', required: true },
-    { ok: Boolean(data?.description), label: 'Description', required: true },
-    { ok: formats.includes('pdf'), label: 'PDF file', required: false },
-    { ok: formats.includes('epub'), label: 'EPUB file (reads best on phones)', required: false },
+    { ok: Boolean(data?.cover), label: t.checkCover, required: true },
+    { ok: formats.length > 0, label: t.checkFile, required: true },
+    { ok: prices > 0, label: t.checkPrice, required: true },
+    { ok: Boolean(data?.description), label: t.checkDescription, required: true },
+    { ok: formats.includes('pdf'), label: t.checkPdf, required: false },
+    { ok: formats.includes('epub'), label: t.checkEpub, required: false },
   ]
   const ready = items.filter((item) => item.required).every((item) => item.ok)
   return (
     <div className="cs-check">
-      <strong>{!saved ? 'Before publishing' : ready ? 'Ready to publish' : 'Not ready to publish yet'}</strong>
+      <strong>{!saved ? t.beforePublishing : ready ? t.readyToPublish : t.notReady}</strong>
       <ul>
         {items.map((item) => (
           <li key={item.label} className={item.ok ? 'is-done' : item.required ? 'is-missing' : 'is-optional'}>
             <span aria-hidden>{item.ok ? '✓' : item.required ? '✗' : '○'}</span>
             {item.label}
-            {!item.ok && !item.required && <small> (optional)</small>}
+            {!item.ok && !item.required && <small> {t.optional}</small>}
           </li>
         ))}
       </ul>
       {!saved ? (
-        <p>Save the book first. Then add its files under Book files.</p>
+        <p>{t.saveFirst}</p>
       ) : formats.length === 0 ? (
         <p>
-          <Link href="/admin/collections/book-files/create">Upload the ebook file</Link>, choosing this book.
+          <Link href="/admin/collections/book-files/create">{t.uploadFile}</Link>
+          {t.choosingBook}
         </p>
       ) : null}
       <style>{`

@@ -10,11 +10,10 @@ For the store owner and administrators, inside the admin panel (buyers cannot op
 
 | Rule | Why |
 | --- | --- |
-| A sale is an order that was **paid** (status paid, or refunded later). It is counted on the day it was **paid**. | The same day the money arrived, not when the cart was started. |
+| A sale is a **paid** order, counted on the day it was **paid**. | The same day the money arrived, not when the cart was started. |
 | **IDR and USD are never added together.** Each currency has its own section. | We do no exchange-rate conversion anywhere (see the currency decision). |
-| **Gross** = all paid orders, **Refunded** = those refunded later, **Net** = gross minus refunded. | Refunds stay visible instead of silently disappearing. |
-| **Books sold** and **Best sellers** count only orders that are still paid. | A refunded sale is not a sale. |
-| **Average order** = net revenue / orders not refunded. | |
+| **Revenue** = the total of paid orders. There are no refunds, so there is no gross/net split. | A payment that succeeded is final. |
+| **Average order** = revenue / paid orders. | |
 | **Checkout conversion** = orders placed in the period that were paid / orders placed in the period. | Orders still waiting count as not (yet) paid. |
 | Days are **Jakarta days** (WIB, UTC+7). | The owner thinks in local days; the server runs in UTC. |
 | Amounts are in the minor unit exactly as stored (rupiah, cents). | |
@@ -27,9 +26,9 @@ last 30 days instead of failing. The chart is per day up to about three months a
 
 | Chart | Home | Sales report |
 | --- | --- | --- |
-| Net revenue over time, one chart per currency | yes | yes |
+| Revenue over time, one chart per currency | yes | yes |
 | Paid orders over time, stacked by currency | yes | yes |
-| What happened to the orders (paid, waiting, expired, cancelled, failed, refunded) | yes | yes |
+| What happened to the orders (paid, waiting, expired, cancelled, failed) | yes | yes |
 | Best sellers (copies) | top 5 | top 10 |
 | New customers over time | | yes |
 | Sales by category | | yes |
@@ -59,17 +58,16 @@ blindness and contrast in light and dark. Charts are drawn with plain HTML and C
 - CSV export is capped at 50,000 rows and says so in the file when it stops.
 - **Formula injection**: a book called `=HYPERLINK(...)` would run as a formula when the CSV is opened in Excel or
   Sheets. Text cells starting with `= + - @`, a tab or a carriage return get a leading apostrophe. Numbers are not touched.
-- The CSV has no customer names or emails (order number, time, status, currency, book, amount only).
+- The CSV has no customer names or emails (order number, time, currency, book, amount only).
 - `/reports` is disallowed in `robots.txt` and the response is `Cache-Control: no-store`.
 
 ## Not included yet
 
-Refund time (refunds are reported in the period of the original payment, because the refund moment is not stored as
-its own field), tax, payout fees from the gateway, per-category or per-customer reports. Say what you need.
+Tax, payout fees from the gateway, per-category or per-customer reports. Say what you need.
 
 ## Tests
 
-`npm test -- reports` (48 checks): period and day-boundary rules, CSV escaping, and a real purchase scenario
-(IDR and USD orders, a refund, an unpaid order and an order from 40 days ago) checked against the page and the CSV:
+`npm test -- reports`: period and day-boundary rules, CSV escaping, and a real purchase scenario
+(IDR and USD orders, a failed payment, an unpaid order and an order from 40 days ago) checked against the page and the CSV:
 figures per currency, best sellers, periods, bad input, access for guests, buyers, owner and superadmin, formula
 injection, and agreement between the CSV and the database.

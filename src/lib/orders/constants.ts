@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto'
  * Order rules shared by the collections, the checkout code and the tests.
  * Plain values only (no framework imports) so collection files can load it through the Payload CLI.
  */
-export const ORDER_STATUSES = ['pending', 'paid', 'expired', 'cancelled', 'failed', 'refunded'] as const
+export const ORDER_STATUSES = ['pending', 'paid', 'expired', 'cancelled', 'failed'] as const
 export type OrderStatus = (typeof ORDER_STATUSES)[number]
 
 export const isOrderStatus = (value: unknown): value is OrderStatus =>
@@ -18,16 +18,16 @@ export const ORDER_TTL_MS = ORDER_TTL_HOURS * 60 * 60 * 1000
 export const MAX_PENDING_ORDERS = 5
 
 /**
- * Allowed status changes. Everything not listed is refused, including on writes that bypass access control,
- * so a bug or a replayed webhook can never move an order backwards (e.g. expired -> paid, refunded -> paid).
+ * Allowed status changes. Everything not listed is refused, including on writes that bypass access control.
+ * A closed order (expired, cancelled, failed) can still become paid, and only that: the store's rule is that a
+ * successful payment gives access, even if the money arrives late. Paid is final.
  */
 export const ORDER_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
   pending: ['paid', 'expired', 'cancelled', 'failed'],
-  paid: ['refunded'],
-  expired: [],
-  cancelled: [],
-  failed: [],
-  refunded: [],
+  paid: [],
+  expired: ['paid'],
+  cancelled: ['paid'],
+  failed: ['paid'],
 }
 
 export const canTransition = (from: OrderStatus, to: OrderStatus): boolean => ORDER_TRANSITIONS[from].includes(to)

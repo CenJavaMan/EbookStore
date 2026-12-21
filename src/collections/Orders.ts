@@ -3,7 +3,7 @@ import { APIError, type CollectionConfig, type Where } from 'payload'
 import { hasRole } from '../access/index.ts'
 import { CURRENCIES } from '../lib/currency.ts'
 import { canTransition, generateOrderNumber, isOrderStatus, ORDER_STATUSES } from '../lib/orders/constants.ts'
-import { cell, timestampField, titleCase } from '../fields/admin-cells.ts'
+import { both, cell, timestampField } from '../fields/admin-cells.ts'
 
 const refId = (value: unknown): string => {
   if (value && typeof value === 'object' && 'id' in value) return String((value as { id: unknown }).id)
@@ -21,11 +21,11 @@ const refId = (value: unknown): string => {
  */
 export const Orders: CollectionConfig = {
   slug: 'orders',
+  labels: { singular: both('Order', 'Pesanan'), plural: both('Orders', 'Pesanan') },
   admin: {
-    group: 'Sales',
+    group: both('Sales', 'Penjualan'),
     useAsTitle: 'orderNumber',
     defaultColumns: ['orderNumber', 'user', 'status', 'total', 'paidAt', 'createdAt'],
-    description: 'Created at checkout and updated automatically when the payment provider reports a payment. Orders cannot be edited here; refunds are made at the provider.',
   },
   indexes: [{ fields: ['user', 'status'] }],
   access: {
@@ -40,7 +40,7 @@ export const Orders: CollectionConfig = {
   hooks: {
     beforeDelete: [
       () => {
-        throw new APIError('Orders are financial records and cannot be deleted. Cancel or refund them instead.', 400, null, true)
+        throw new APIError('Orders are financial records and cannot be deleted. Cancel them instead.', 400, null, true)
       },
     ],
     beforeChange: [
@@ -73,29 +73,29 @@ export const Orders: CollectionConfig = {
     ],
   },
   fields: [
-    { name: 'orderNumber', type: 'text', label: 'Order', required: true, unique: true, index: true, admin: { readOnly: true } },
-    { name: 'user', type: 'relationship', relationTo: 'users', required: true, index: true, label: 'Customer', admin: { readOnly: true, components: { Cell: cell('BuyerCell') } } },
+    { name: 'orderNumber', label: both('Order number', 'Nomor pesanan'), type: 'text', required: true, unique: true, index: true, admin: { readOnly: true } },
+    { name: 'user', label: both('Customer', 'Pelanggan'), type: 'relationship', relationTo: 'users', required: true, index: true, admin: { readOnly: true, components: { Cell: cell('BuyerCell') } } },
     {
       name: 'status',
       type: 'select',
       required: true,
       defaultValue: 'pending',
       index: true,
-      options: ORDER_STATUSES.map((value) => ({ label: titleCase(value), value })),
+      options: ORDER_STATUSES.map((value) => ({ label: { pending: both('Waiting for payment', 'Menunggu pembayaran'), paid: both('Paid', 'Lunas'), expired: both('Expired', 'Kedaluwarsa'), cancelled: both('Cancelled', 'Dibatalkan'), failed: both('Failed', 'Gagal') }[value], value })),
       admin: { readOnly: true, components: { Cell: cell('StatusCell') } },
     },
-    { name: 'currency', type: 'select', required: true, options: CURRENCIES.map((value) => ({ label: value, value })), admin: { readOnly: true } },
+    { name: 'currency', label: both('Currency', 'Mata uang'), type: 'select', required: true, options: CURRENCIES.map((value) => ({ label: value, value })), admin: { readOnly: true } },
     {
-      name: 'total',
+      name: 'total', label: both('Total', 'Total'),
       type: 'number',
       required: true,
       min: 0,
-      admin: { readOnly: true, description: 'In the order\'s currency, as stored: whole rupiah for IDR, cents for USD.', components: { Cell: cell('MoneyCell') } },
+      admin: { readOnly: true, components: { Cell: cell('MoneyCell') } },
       validate: (value: unknown) => (typeof value === 'number' && Number.isInteger(value) && value >= 0 ? true : 'Total must be a whole number of 0 or more.'),
     },
-    { name: 'expiresAt', type: 'date', required: true, index: true, admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } },
-    { name: 'paidAt', type: 'date', label: 'Paid', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' }, components: { Cell: cell('DateTimeCell') } } },
-    timestampField('createdAt', 'Placed'),
-    { name: 'items', type: 'join', collection: 'order-items', on: 'order', admin: { defaultColumns: ['title', 'unitAmount'] } },
+    { name: 'expiresAt', label: both('Expires', 'Kedaluwarsa'), type: 'date', required: true, index: true, admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } },
+    { name: 'paidAt', label: both('Paid', 'Dibayar'), type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' }, components: { Cell: cell('DateTimeCell') } } },
+    timestampField('createdAt', both('Placed', 'Dibuat')),
+    { name: 'items', label: both('Items', 'Isi pesanan'), type: 'join', collection: 'order-items', on: 'order', admin: { defaultColumns: ['title', 'unitAmount'] } },
   ],
 }

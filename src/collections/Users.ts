@@ -2,7 +2,7 @@ import { APIError, type CollectionConfig, type PayloadRequest, type SelectFieldS
 
 import { canAccessAdminPanel, hasRole, isSuperadminField } from '../access/index.ts'
 import { isRole, ROLES } from '../access/roles.ts'
-import { timestampField } from '../fields/admin-cells.ts'
+import { both, say, timestampField } from '../fields/admin-cells.ts'
 
 const isProduction = process.env.NODE_ENV === 'production'
 
@@ -29,11 +29,11 @@ const validateRole: SelectFieldSingleValidation = async (value, { id, req }) => 
 
 export const Users: CollectionConfig = {
   slug: 'users',
+  labels: { singular: both('Account', 'Akun'), plural: both('Accounts', 'Akun') },
   admin: {
-    group: 'Accounts',
+    group: both('Accounts', 'Akun'),
     useAsTitle: 'email',
     defaultColumns: ['email', 'name', 'role', 'createdAt'],
-    description: 'Customers and staff. Customers register themselves on the storefront; only an administrator can create staff accounts.',
   },
   auth: {
     tokenExpiration: 60 * 60 * 2, // 2 hours
@@ -134,7 +134,7 @@ export const Users: CollectionConfig = {
       async ({ id, req }) => {
         // Orders are financial records. An account that has bought (or tried to buy) cannot be deleted.
         const orders = await req.payload.count({ collection: 'orders', where: { user: { equals: id } }, overrideAccess: true, req })
-        if (orders.totalDocs > 0) throw new APIError('This account has orders and cannot be deleted.', 400, null, true)
+        if (orders.totalDocs > 0) throw new APIError(say(req, 'This account has orders and cannot be deleted.', 'Akun ini punya pesanan sehingga tidak bisa dihapus.'), 400, null, true)
         // Cart rows reference the user and cannot be nulled by the database: remove them first.
         await req.payload.delete({ collection: 'cart-items', where: { user: { equals: id } }, overrideAccess: true, req })
         const doc = await req.payload.findByID({
@@ -151,17 +151,17 @@ export const Users: CollectionConfig = {
   fields: [
     // Email and password are added by Payload's auth.
     {
-      name: 'name',
+      name: 'name', label: both('Name', 'Nama'),
       type: 'text',
       required: true,
       maxLength: 120,
     },
     {
-      name: 'role',
+      name: 'role', label: both('Role', 'Peran'),
       type: 'select',
       required: true,
       defaultValue: 'buyer',
-      options: ROLES.map((role) => ({ label: role, value: role })),
+      options: ROLES.map((role) => ({ label: { superadmin: both('Administrator', 'Administrator'), owner: both('Store owner', 'Pemilik toko'), buyer: both('Customer', 'Pelanggan') }[role], value: role })),
       index: true,
       access: {
         // Only a superadmin can assign roles. Everyone else gets "buyer" on creation.
@@ -170,7 +170,7 @@ export const Users: CollectionConfig = {
       },
       validate: validateRole,
     },
-    timestampField('createdAt', 'Joined'),
+    timestampField('createdAt', both('Joined', 'Bergabung')),
   ],
 }
 

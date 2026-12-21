@@ -122,7 +122,7 @@ console.log('\nSales report on the production build')
   check('the CSV export answers 404 to a guest', (await fetch(`${BASE}/reports/sales.csv`, { redirect: 'manual' })).status === 404)
   const page = await fetch(`${BASE}/admin/sales`, { redirect: 'manual' })
   const html = page.status === 200 ? await page.text() : ''
-  check('the sales view shows no figures to a guest', !html.includes('Net revenue') && !html.includes('Download CSV'), String(page.status))
+  check('the sales view shows no figures to a guest', !html.includes('Revenue IDR') && !html.includes('Download CSV'), String(page.status))
 }
 
 summary()

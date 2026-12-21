@@ -1,20 +1,19 @@
 import { APIError, type CollectionConfig, type Where } from 'payload'
 
 import { hasRole } from '../access/index.ts'
-import { cell } from '../fields/admin-cells.ts'
+import { both, cell } from '../fields/admin-cells.ts'
 
 /**
- * "This user owns this book." Created when an order is paid, revoked on refund. One row per (user, book):
+ * "This user owns this book." Created when a payment succeeds. One row per (user, book):
  * the row grants both PDF and EPUB. Downloads and the reader check this collection (see access/downloads.ts).
  * Nobody writes it through the API: only the server code that processes a verified payment.
  */
 export const Entitlements: CollectionConfig = {
   slug: 'entitlements',
-  labels: { singular: 'Library entry', plural: 'Customer libraries' },
+  labels: { singular: both('Library entry', 'Entri perpustakaan'), plural: both('Customer libraries', 'Perpustakaan pelanggan') },
   admin: {
-    group: 'Sales',
+    group: both('Sales', 'Penjualan'),
     defaultColumns: ['user', 'book', 'status', 'grantedAt'],
-    description: 'Which books each customer owns. Created automatically when an order is paid and revoked on refund, so there is nothing to edit by hand.',
   },
   indexes: [{ fields: ['user', 'book'], unique: true }],
   access: {
@@ -41,35 +40,34 @@ export const Entitlements: CollectionConfig = {
     ],
   },
   fields: [
-    { name: 'user', type: 'relationship', relationTo: 'users', required: true, index: true, label: 'Customer', admin: { components: { Cell: cell('BuyerCell') } } },
-    { name: 'book', type: 'relationship', relationTo: 'books', required: true, index: true, admin: { components: { Cell: cell('BookCell') } } },
-    { name: 'order', type: 'relationship', relationTo: 'orders', required: true, index: true },
+    { name: 'user', label: both('Customer', 'Pelanggan'), type: 'relationship', relationTo: 'users', required: true, index: true, admin: { components: { Cell: cell('BuyerCell') } } },
+    { name: 'book', label: both('Book', 'Buku'), type: 'relationship', relationTo: 'books', required: true, index: true, admin: { components: { Cell: cell('BookCell') } } },
+    { name: 'order', label: both('Order', 'Pesanan'), type: 'relationship', relationTo: 'orders', required: true, index: true },
     {
-      name: 'status',
+      name: 'status', label: both('Status', 'Status'),
       type: 'select',
       required: true,
       defaultValue: 'active',
       index: true,
       options: [
-        { label: 'Active', value: 'active' },
-        { label: 'Revoked', value: 'revoked' },
+        { label: both('Active', 'Aktif'), value: 'active' },
+        { label: both('Revoked', 'Dicabut'), value: 'revoked' },
       ],
       admin: { components: { Cell: cell('StatusCell') } },
     },
-    { name: 'grantedAt', type: 'date', required: true, label: 'Granted', admin: { date: { pickerAppearance: 'dayAndTime' }, components: { Cell: cell('DateTimeCell') } } },
-    { name: 'revokedAt', type: 'date', admin: { date: { pickerAppearance: 'dayAndTime' } } },
+    { name: 'grantedAt', label: both('Granted', 'Diberikan'), type: 'date', required: true, admin: { date: { pickerAppearance: 'dayAndTime' }, components: { Cell: cell('DateTimeCell') } } },
+    { name: 'revokedAt', label: both('Revoked', 'Dicabut'), type: 'date', admin: { date: { pickerAppearance: 'dayAndTime' } } },
     // The reader's own bookkeeping. Set only by the storefront for the signed-in owner of the book; it is kept
-    // when a book is refunded and bought again.
+    // when access is revoked and the book is bought again.
     {
-      name: 'shelf',
+      name: 'shelf', label: both('Reading list', 'Daftar baca'),
       type: 'select',
-      label: 'Reading list',
       options: [
-        { label: 'Want to read', value: 'want_to_read' },
-        { label: 'Finished', value: 'finished' },
+        { label: both('Want to read', 'Ingin dibaca'), value: 'want_to_read' },
+        { label: both('Finished', 'Selesai dibaca'), value: 'finished' },
       ],
       admin: { readOnly: true },
     },
-    { name: 'downloadedAt', type: 'date', label: 'Last download', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } },
+    { name: 'downloadedAt', label: both('Last download', 'Unduhan terakhir'), type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } },
   ],
 }

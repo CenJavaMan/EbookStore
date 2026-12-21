@@ -25,64 +25,68 @@ import { LogoGlyph } from '@/components/brand/logo'
 import { hasRole } from '@/access/index'
 import { getNavCounts } from '@/lib/reports/overview'
 
+import { adminText } from './i18n'
+import { LanguageSwitch } from './language-switch'
 import { NavItemLink, NavShell } from './nav-client'
 
-type Badge = { count: number; tone: 'info' | 'warn' | 'bad'; label: string }
+type Badge = { count: number; tone: 'info' | 'warn'; label: string }
 type Item = { label: string; href: string; icon: ReactNode; exact?: boolean; badge?: Badge }
 type Section = { title: string; items: Item[] }
 
 const icon = (Icon: typeof Home) => <Icon className="cs-nav__icon" aria-hidden />
 
 /** The admin sidebar for the owner and administrators: plain names, icons, and a number where work is waiting. */
-export async function AdminNav({ user, payload }: ServerProps) {
+export async function AdminNav({ user, payload, i18n }: ServerProps) {
+  const language = i18n?.language ?? 'en'
+  const t = adminText(language)
   const staff = Boolean(user) && hasRole(user, 'superadmin', 'owner')
   const superadmin = Boolean(user) && hasRole(user, 'superadmin')
-  const counts = staff && payload ? await getNavCounts(payload) : { latePayments: 0, openOrders: 0, draftBooks: 0 }
+  const counts = staff && payload ? await getNavCounts(payload) : { openOrders: 0, draftBooks: 0 }
   const account = (user ?? {}) as { name?: string; email?: string; role?: string }
-  const roleName = account.role === 'superadmin' ? 'Administrator' : account.role === 'owner' ? 'Store owner' : 'Account'
+  const roleName = account.role === 'superadmin' ? t.administrator : account.role === 'owner' ? t.storeOwner : t.account
   const collection = (slug: string) => `/admin/collections/${slug}`
 
   const sections: Section[] = staff
     ? [
         {
-          title: 'Overview',
+          title: t.overview,
           items: [
-            { label: 'Home', href: '/admin', exact: true, icon: icon(Home) },
-            { label: 'Sales report', href: '/admin/sales', icon: icon(BarChart3) },
+            { label: t.home, href: '/admin', exact: true, icon: icon(Home) },
+            { label: t.salesReport, href: '/admin/sales', icon: icon(BarChart3) },
           ],
         },
         {
-          title: 'Sales',
+          title: t.sales,
           items: [
-            { label: 'Orders', href: collection('orders'), icon: icon(ShoppingBag), badge: { count: counts.openOrders, tone: 'info', label: 'waiting for payment' } },
-            { label: 'Payments', href: collection('payments'), icon: icon(Wallet), badge: { count: counts.latePayments, tone: 'bad', label: 'need a refund' } },
-            { label: 'Customer libraries', href: collection('entitlements'), icon: icon(Library) },
+            { label: t.orders, href: collection('orders'), icon: icon(ShoppingBag), badge: { count: counts.openOrders, tone: 'info', label: t.waitingBadge } },
+            { label: t.payments, href: collection('payments'), icon: icon(Wallet) },
+            { label: t.libraries, href: collection('entitlements'), icon: icon(Library) },
           ],
         },
         {
-          title: 'Catalog',
+          title: t.catalog,
           items: [
-            { label: 'Books', href: collection('books'), icon: icon(BookOpen), badge: { count: counts.draftBooks, tone: 'warn', label: 'drafts' } },
-            { label: 'Ebook files', href: collection('book-files'), icon: icon(FileText) },
-            { label: 'Covers', href: collection('covers'), icon: icon(ImageIcon) },
-            { label: 'Categories', href: collection('categories'), icon: icon(Tags) },
+            { label: t.books, href: collection('books'), icon: icon(BookOpen), badge: { count: counts.draftBooks, tone: 'warn', label: t.draftBadge } },
+            { label: t.ebookFiles, href: collection('book-files'), icon: icon(FileText) },
+            { label: t.covers, href: collection('covers'), icon: icon(ImageIcon) },
+            { label: t.categories, href: collection('categories'), icon: icon(Tags) },
           ],
         },
         {
-          title: 'People',
+          title: t.people,
           items: [
-            { label: 'Accounts', href: collection('users'), icon: icon(Users) },
-            ...(superadmin ? [{ label: 'Carts', href: collection('cart-items'), icon: icon(ShoppingCart) }] : []),
+            { label: t.accounts, href: collection('users'), icon: icon(Users) },
+            ...(superadmin ? [{ label: t.carts, href: collection('cart-items'), icon: icon(ShoppingCart) }] : []),
           ],
         },
         // Raw tables that are only useful when something needs investigating.
         ...(superadmin
           ? [
               {
-                title: 'Technical',
+                title: t.technical,
                 items: [
-                  { label: 'Order lines', href: collection('order-items'), icon: icon(ListOrdered) },
-                  { label: 'Payment events', href: collection('payment-events'), icon: icon(ScrollText) },
+                  { label: t.orderLines, href: collection('order-items'), icon: icon(ListOrdered) },
+                  { label: t.paymentEvents, href: collection('payment-events'), icon: icon(ScrollText) },
                 ],
               },
             ]
@@ -91,25 +95,25 @@ export async function AdminNav({ user, payload }: ServerProps) {
     : []
 
   return (
-    <NavShell>
+    <NavShell closeLabel={t.closeMenu}>
       <div className="cs-nav__brand">
         <svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true">
           <LogoGlyph background="#b4502b" foreground="#fff6e9" />
         </svg>
         <span>
           <strong>Cookshelf</strong>
-          <small>Store admin</small>
+          <small>{t.storeAdmin}</small>
         </span>
       </div>
 
       {staff && (
         <Link href="/admin/add-book" className="cs-nav__add" prefetch={false}>
           <Plus className="cs-nav__icon" aria-hidden />
-          Add a book
+          {t.addBook}
         </Link>
       )}
 
-      <nav className="cs-nav__sections" aria-label="Admin">
+      <nav className="cs-nav__sections" aria-label={t.adminMenu}>
         {sections.map((section) => (
           <div key={section.title} className="cs-nav__section">
             <p className="cs-nav__title">{section.title}</p>
@@ -137,7 +141,7 @@ export async function AdminNav({ user, payload }: ServerProps) {
         {staff && (
           <a href="/" target="_blank" rel="noopener" className="cs-nav__link">
             <ExternalLink className="cs-nav__icon" aria-hidden />
-            <span className="cs-nav__label">Open the store</span>
+            <span className="cs-nav__label">{t.openStore}</span>
           </a>
         )}
         <NavItemLink href="/admin/account" className="cs-nav__account">
@@ -145,14 +149,15 @@ export async function AdminNav({ user, payload }: ServerProps) {
             {account.name?.trim().charAt(0).toUpperCase() || <UserRound className="cs-nav__icon" />}
           </span>
           <span className="cs-nav__who">
-            <strong>{account.name ?? account.email ?? 'Account'}</strong>
+            <strong>{account.name ?? account.email ?? t.account}</strong>
             <small>{roleName}</small>
           </span>
         </NavItemLink>
         <Link href="/admin/logout" className="cs-nav__link" prefetch={false}>
           <LogOut className="cs-nav__icon" aria-hidden />
-          <span className="cs-nav__label">Log out</span>
+          <span className="cs-nav__label">{t.logOut}</span>
         </Link>
+        <LanguageSwitch current={language} label={t.language} />
       </div>
     </NavShell>
   )

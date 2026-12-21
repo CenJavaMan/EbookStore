@@ -30,7 +30,7 @@ export default async function ReadPage({ params }: PageProps<'/library/[slug]/re
 
   return (
     // The reader fills the screen below the site header; the page itself does not scroll.
-    <div className="flex h-[calc(100dvh-9rem)] min-h-[30rem] flex-col gap-4">
+    <div className="flex h-[calc(100dvh-12rem)] min-h-[30rem] flex-col gap-4 md:h-[calc(100dvh-9rem)]">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Link href="/library" className={pill}>
           <ArrowLeft className="size-4" aria-hidden />

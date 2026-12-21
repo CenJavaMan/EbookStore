@@ -1,6 +1,9 @@
 'use client'
 
+import { useTranslation } from '@payloadcms/ui'
 import React, { useState } from 'react'
+
+import { adminText, localeOf } from './i18n'
 
 export type ChartFormat = 'IDR' | 'USD' | 'count'
 export type ColumnSeries = { name: string; color: string }
@@ -10,16 +13,16 @@ export type ColumnDatum = { label: string; short: string; values: number[] }
 type Props = { title: string; series: ColumnSeries[]; data: ColumnDatum[]; format: ChartFormat }
 
 /** IDR amounts are whole rupiah, USD amounts are cents (see lib/currency). */
-const full = (value: number, format: ChartFormat) =>
+const full = (value: number, format: ChartFormat, locale: string) =>
   format === 'count'
-    ? new Intl.NumberFormat('en-US').format(value)
+    ? new Intl.NumberFormat(locale).format(value)
     : format === 'IDR'
       ? `Rp ${new Intl.NumberFormat('id-ID').format(value)}`
       : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value / 100)
 
-const compact = (value: number, format: ChartFormat) => {
+const compact = (value: number, format: ChartFormat, locale: string) => {
   const amount = format === 'USD' ? value / 100 : value
-  const text = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(amount)
+  const text = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(amount)
   return format === 'IDR' && value !== 0 ? `Rp ${text}` : format === 'USD' && value !== 0 ? `$${text}` : text
 }
 
@@ -36,9 +39,12 @@ function ticksFor(max: number, format: ChartFormat): number[] {
 
 /**
  * Vertical bars for values over time or over ordered slots, stacked when there are several series. Hover (or
- * focus the chart and use the arrow keys) to read a column; "Show data" gives the same numbers as a table.
+ * focus the chart and use the arrow keys) to read a column; the data table gives the same numbers as a table.
  */
 export function ColumnChart({ title, series, data, format }: Props) {
+  const { i18n } = useTranslation()
+  const t = adminText(i18n.language)
+  const locale = localeOf(i18n.language)
   const [active, setActive] = useState<number | null>(null)
   const totals = data.map((d) => d.values.reduce((sum, v) => sum + v, 0))
   const max = Math.max(0, ...totals)
@@ -69,14 +75,14 @@ export function ColumnChart({ title, series, data, format }: Props) {
         <div className="cs-col__yaxis" aria-hidden>
           {ticks.map((tick) => (
             <span key={tick} style={{ bottom: `${(tick / top) * 100}%` }}>
-              {compact(tick, format)}
+              {compact(tick, format, locale)}
             </span>
           ))}
         </div>
         <div
           className="cs-col__plot"
           role="img"
-          aria-label={`${title}. Use the left and right arrow keys to read each column.`}
+          aria-label={t.chartKeys(title)}
           tabIndex={0}
           onKeyDown={onKeyDown}
           onBlur={() => setActive(null)}
@@ -102,7 +108,7 @@ export function ColumnChart({ title, series, data, format }: Props) {
               {series.map((s, index) => (
                 <span key={s.name} className="cs-tip__row">
                   <span className="cs-tip__key" style={{ background: s.color }} aria-hidden />
-                  <strong>{full(current.values[index], format)}</strong>
+                  <strong>{full(current.values[index], format, locale)}</strong>
                   <span>{s.name}</span>
                 </span>
               ))}
@@ -116,11 +122,11 @@ export function ColumnChart({ title, series, data, format }: Props) {
         ))}
       </div>
       <details className="cs-data">
-        <summary>Show data</summary>
+        <summary>{t.showData}</summary>
         <table className="cs-table">
           <thead>
             <tr>
-              <th scope="col">Period</th>
+              <th scope="col">{t.periodColumn}</th>
               {series.map((s) => (
                 <th key={s.name} scope="col" className="num">
                   {s.name}
@@ -135,7 +141,7 @@ export function ColumnChart({ title, series, data, format }: Props) {
                   <td>{d.label}</td>
                   {d.values.map((value, s) => (
                     <td key={series[s].name} className="num">
-                      {full(value, format)}
+                      {full(value, format, locale)}
                     </td>
                   ))}
                 </tr>
@@ -143,7 +149,7 @@ export function ColumnChart({ title, series, data, format }: Props) {
             )}
           </tbody>
         </table>
-        {totals.every((v) => v === 0) && <p className="cs-muted">Nothing in this period.</p>}
+        {totals.every((v) => v === 0) && <p className="cs-muted">{t.nothingInPeriod}</p>}
       </details>
     </div>
   )

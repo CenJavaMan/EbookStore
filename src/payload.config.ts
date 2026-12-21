@@ -1,5 +1,7 @@
 import { postgresAdapter } from '@payloadcms/db-postgres'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
+import { en } from '@payloadcms/translations/languages/en'
+import { id } from '@payloadcms/translations/languages/id'
 import path from 'path'
 import { buildConfig } from 'payload'
 import { fileURLToPath } from 'url'
@@ -54,6 +56,8 @@ export default buildConfig({
       },
       // Sales dashboard for the owner: our own sidebar, an owner home page, and a full report.
       Nav: '/components/admin/nav#AdminNav',
+      // "Create new" opens in a modal instead of navigating to a new page.
+      providers: ['/components/admin/create-modal-provider#CreateModalProvider'],
       beforeDashboard: ['/components/admin/owner-home#OwnerHome'],
       beforeLogin: ['/components/admin/login-note#LoginNote'],
       views: {
@@ -63,6 +67,9 @@ export default buildConfig({
     },
   },
   serverURL,
+  // The admin panel speaks English and Indonesian. Payload translates its own screens; our labels and views
+  // carry both. The choice is remembered in the `payload-lng` cookie (see the EN/ID switch in the sidebar).
+  i18n: { supportedLanguages: { en, id }, fallbackLanguage: 'en' },
   // Cookie-authenticated requests are only accepted from our own origin.
   cors: [serverURL],
   csrf: [serverURL],

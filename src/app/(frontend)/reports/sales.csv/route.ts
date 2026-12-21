@@ -23,8 +23,8 @@ export async function GET(request: Request) {
   const { lines, truncated } = await getSalesLines(payload, period)
 
   const rows = [
-    ['order_number', 'paid_at_utc', 'status', 'currency', 'book_id', 'book_title', 'unit_amount_minor_units'],
-    ...lines.map((l) => [l.orderNumber, l.paidAt, l.status, l.currency, l.bookId, l.title, l.unitAmount]),
+    ['order_number', 'paid_at_utc', 'currency', 'book_id', 'book_title', 'unit_amount_minor_units'],
+    ...lines.map((l) => [l.orderNumber, l.paidAt, l.currency, l.bookId, l.title, l.unitAmount]),
     ...(truncated ? [['# export stopped at the row limit: narrow the period']] : []),
   ]
   const name = `cookshelf-sales-${period.fromDay ?? 'all'}_${period.toDay}.csv`

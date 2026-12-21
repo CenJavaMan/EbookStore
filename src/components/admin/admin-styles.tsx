@@ -29,18 +29,19 @@ const CSS = `
 .cs-action:first-child { background: var(--cs-primary); border-color: var(--cs-primary); color: var(--cs-on-primary); }
 .cs-action:first-child .cs-muted { color: inherit; opacity: 0.85; }
 
-.cs-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); gap: 0.75rem; }
-.cs-card { border: 1px solid var(--theme-elevation-150); background: var(--theme-elevation-50); border-radius: var(--style-radius-m); padding: 0.95rem 1.05rem; display: flex; flex-direction: column; gap: 0.15rem; }
+/* Cards share the row and wrap without leaving holes; the figure shrinks with its card instead of touching the edge. */
+.cs-cards { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.cs-card { border: 1px solid var(--theme-elevation-150); background: var(--theme-elevation-50); border-radius: var(--style-radius-m); padding: 1rem 1.25rem; display: flex; flex-direction: column; gap: 0.3rem; flex: 1 1 160px; min-width: 0; container-type: inline-size; }
+@media (max-width: 600px) { .cs-card { flex-basis: 140px; padding: 0.85rem 0.9rem; } }
 .cs-card--lead { background: var(--cs-primary-soft); border-color: var(--cs-primary); }
 .cs-card__label { font-size: 0.74rem; color: var(--theme-elevation-700); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; }
-.cs-card__value { font-size: 1.55rem; font-weight: 700; font-variant-numeric: tabular-nums; font-family: var(--font-fraunces, Georgia), Georgia, serif; }
+.cs-card__value { font-size: clamp(1rem, 11.5cqi, 1.55rem); white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; font-family: var(--font-fraunces, Georgia), Georgia, serif; }
 
 .cs-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 @media (min-width: 1100px) { .cs-columns { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); } }
 .cs-panel { border: 1px solid var(--theme-elevation-150); border-radius: var(--style-radius-m); padding: 1.1rem 1.25rem; background: var(--theme-elevation-50); }
 .cs-todo { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
 .cs-todo li { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.7rem 0.9rem; border-radius: var(--style-radius-s); border-left: 4px solid var(--theme-elevation-300); background: var(--theme-elevation-0); font-size: 0.92rem; }
-.cs-todo--bad { border-left-color: var(--theme-error-500) !important; }
 .cs-todo--warn { border-left-color: var(--theme-warning-500) !important; }
 .cs-todo--info { border-left-color: var(--cs-primary) !important; }
 

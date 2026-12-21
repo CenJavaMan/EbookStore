@@ -1,40 +1,42 @@
 import type { ReactNode } from 'react'
 
-import { CURRENCIES, formatAmount, type Currency } from '@/lib/currency'
+import { CURRENCIES, type Currency } from '@/lib/currency'
 import type { SalesBreakdown, SalesReport } from '@/lib/reports'
 
 import { StatusPill } from './cells'
 import { ColumnChart, type ColumnDatum } from './column-chart'
+import { adminText, localeOf, type AdminText } from './i18n'
 
 /**
  * The charts of the owner dashboard and the sales report. Each takes the already computed report, so a chart can
  * never disagree with the figures beside it. IDR keeps the first series colour and USD the second everywhere.
  */
 
-const SERIES: Record<Currency, { name: string; color: string }> = {
-  IDR: { name: 'IDR orders', color: 'var(--cs-series-1)' },
-  USD: { name: 'USD orders', color: 'var(--cs-series-2)' },
-}
+const SERIES_COLOR: Record<Currency, string> = { IDR: 'var(--cs-series-1)', USD: 'var(--cs-series-2)' }
 
-const dayFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
-const fullDayFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
-const monthFormat = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' })
+const seriesName = (currency: Currency, t: AdminText) => (currency === 'IDR' ? t.idrOrders : t.usdOrders)
 
 /** Turns "2026-12-21" (a Jakarta day or month bucket) into axis and tooltip labels. */
-const labelsFor = (report: SalesReport, bucket: string) => {
+const labelsFor = (report: SalesReport, bucket: string, language: string) => {
   const date = new Date(`${bucket}T00:00:00Z`)
-  return report.granularity === 'month' ? { short: monthFormat.format(date), label: monthFormat.format(date) } : { short: dayFormat.format(date), label: fullDayFormat.format(date) }
+  const format = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(localeOf(language), { ...options, timeZone: 'UTC' }).format(date)
+  if (report.granularity === 'month') {
+    const month = format({ month: 'short', year: 'numeric' })
+    return { short: month, label: month }
+  }
+  return { short: format({ day: 'numeric', month: 'short' }), label: format({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) }
 }
 
-const overTime = (report: SalesReport, values: (bucket: string, index: number) => number[]): ColumnDatum[] =>
-  report.buckets.map((bucket, index) => ({ ...labelsFor(report, bucket), values: values(bucket, index) }))
+const overTime = (report: SalesReport, language: string, values: (bucket: string, index: number) => number[]): ColumnDatum[] =>
+  report.buckets.map((bucket, index) => ({ ...labelsFor(report, bucket, language), values: values(bucket, index) }))
 
-export function ChartCard({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+const unitOf = (report: SalesReport, t: AdminText) => (report.granularity === 'month' ? t.month : t.day)
+
+export function ChartCard({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="cs-chartcard">
       <header>
         <h3>{title}</h3>
-        {hint && <p className="cs-muted">{hint}</p>}
       </header>
       {children}
     </section>
@@ -60,60 +62,65 @@ function BarList({ rows, empty }: { rows: { key: string; label: ReactNode; value
   )
 }
 
-export function RevenueChart({ report, currency }: { report: SalesReport; currency: Currency }) {
-  const net = new Map(report.series.filter((p) => p.currency === currency).map((p) => [p.bucket, p.net]))
-  const title = `Net revenue per ${report.granularity}`
-  const total = report.totals.find((t) => t.currency === currency)?.net ?? 0
+export function RevenueChart({ report, currency, language }: { report: SalesReport; currency: Currency; language: string }) {
+  const t = adminText(language)
+  const revenue = new Map(report.series.filter((p) => p.currency === currency).map((p) => [p.bucket, p.revenue]))
+  const title = t.revenuePer(unitOf(report, t))
   return (
-    <ChartCard title={`${title} (${currency})`} hint={`${formatAmount(total, currency)} in this period, refunds taken off`}>
+    <ChartCard title={`${title} (${currency})`}>
       <ColumnChart
-        title={`${title} in ${currency}`}
+        title={`${title} (${currency})`}
         format={currency}
-        series={[{ name: `Net ${currency}`, color: SERIES[currency].color }]}
-        data={overTime(report, (bucket) => [Math.max(0, net.get(bucket) ?? 0)])}
+        series={[{ name: t.revenueIn(currency), color: SERIES_COLOR[currency] }]}
+        data={overTime(report, language, (bucket) => [revenue.get(bucket) ?? 0])}
       />
     </ChartCard>
   )
 }
 
-export function OrdersChart({ report }: { report: SalesReport }) {
+export function OrdersChart({ report, language }: { report: SalesReport; language: string }) {
+  const t = adminText(language)
   const counts = new Map(report.series.map((p) => [`${p.bucket}|${p.currency}`, p.orders]))
+  const title = t.paidOrdersPer(unitOf(report, t))
   return (
-    <ChartCard title={`Paid orders per ${report.granularity}`} hint="Refunded orders included, on the day they were paid">
+    <ChartCard title={title}>
       <ColumnChart
-        title={`Paid orders per ${report.granularity}`}
+        title={title}
         format="count"
-        series={CURRENCIES.map((currency) => SERIES[currency])}
-        data={overTime(report, (bucket) => CURRENCIES.map((currency) => counts.get(`${bucket}|${currency}`) ?? 0))}
+        series={CURRENCIES.map((currency) => ({ name: seriesName(currency, t), color: SERIES_COLOR[currency] }))}
+        data={overTime(report, language, (bucket) => CURRENCIES.map((currency) => counts.get(`${bucket}|${currency}`) ?? 0))}
       />
     </ChartCard>
   )
 }
 
-export function CustomersChart({ report, breakdown }: { report: SalesReport; breakdown: SalesBreakdown }) {
+export function CustomersChart({ report, breakdown, language }: { report: SalesReport; breakdown: SalesBreakdown; language: string }) {
+  const t = adminText(language)
+  const title = t.customersPer(unitOf(report, t))
   return (
-    <ChartCard title={`New customers per ${report.granularity}`} hint={`${report.newBuyers} accounts registered in this period`}>
+    <ChartCard title={title}>
       <ColumnChart
-        title={`New customers per ${report.granularity}`}
+        title={title}
         format="count"
-        series={[{ name: 'New customers', color: 'var(--cs-series-1)' }]}
-        data={overTime(report, (_, index) => [breakdown.newCustomers[index] ?? 0])}
+        series={[{ name: t.newCustomers, color: 'var(--cs-series-1)' }]}
+        data={overTime(report, language, (_, index) => [breakdown.newCustomers[index] ?? 0])}
       />
     </ChartCard>
   )
 }
 
-const STATUS_ORDER = ['paid', 'pending', 'expired', 'cancelled', 'failed', 'refunded']
+const STATUS_ORDER = ['paid', 'pending', 'expired', 'cancelled', 'failed']
 
-export function OutcomesChart({ report }: { report: SalesReport }) {
+export function OutcomesChart({ report, language }: { report: SalesReport; language: string }) {
+  const t = adminText(language)
   const rows = STATUS_ORDER.map((status) => ({ status, count: report.funnel.byStatus[status] ?? 0 }))
   return (
-    <ChartCard title="What happened to the orders" hint={`${report.funnel.created} placed in this period`}>
+    <ChartCard title={t.outcomes}>
       <BarList
-        empty="No orders in this period."
+        empty={t.noOrders}
         rows={rows.map(({ status, count }) => ({
           key: status,
-          label: <StatusPill value={status} />,
+          label: <StatusPill value={status} language={language} />,
           value: count,
           text: report.funnel.created > 0 ? `${count} · ${Math.round((count / report.funnel.created) * 100)}%` : String(count),
         }))}
@@ -122,49 +129,51 @@ export function OutcomesChart({ report }: { report: SalesReport }) {
   )
 }
 
-export function BestSellersChart({ report, limit = 10 }: { report: SalesReport; limit?: number }) {
+export function BestSellersChart({ report, language, limit = 10 }: { report: SalesReport; language: string; limit?: number }) {
+  const t = adminText(language)
   return (
-    <ChartCard title="Best sellers" hint="Copies sold, refunds left out">
+    <ChartCard title={t.bestSellers}>
       <BarList
-        empty="No sales in this period."
+        empty={t.noSales}
         rows={report.topBooks.slice(0, limit).map((book) => ({ key: String(book.bookId), label: book.title, value: book.units, text: String(book.units) }))}
       />
     </ChartCard>
   )
 }
 
-export function CategoriesChart({ breakdown }: { breakdown: SalesBreakdown }) {
+export function CategoriesChart({ breakdown, language }: { breakdown: SalesBreakdown; language: string }) {
+  const t = adminText(language)
   return (
-    <ChartCard title="Sales by category" hint="A book in two categories counts in both">
-      <BarList empty="No sales in this period." rows={breakdown.categories.map((c) => ({ key: c.name, label: c.name, value: c.units, text: String(c.units) }))} />
+    <ChartCard title={t.byCategory}>
+      <BarList empty={t.noSales} rows={breakdown.categories.map((c) => ({ key: c.name, label: c.name, value: c.units, text: String(c.units) }))} />
     </ChartCard>
   )
 }
 
-const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-
-export function WeekdayChart({ breakdown }: { breakdown: SalesBreakdown }) {
+export function WeekdayChart({ breakdown, language }: { breakdown: SalesBreakdown; language: string }) {
+  const t = adminText(language)
   return (
-    <ChartCard title="Which day customers buy" hint="Paid orders by weekday, Jakarta time">
+    <ChartCard title={t.whichDay}>
       <ColumnChart
-        title="Paid orders by weekday"
+        title={t.whichDay}
         format="count"
-        series={[{ name: 'Paid orders', color: 'var(--cs-series-1)' }]}
-        data={WEEKDAYS.map((day, i) => ({ label: day, short: day.slice(0, 3), values: [breakdown.weekdays[i]] }))}
+        series={[{ name: t.paidOrders, color: 'var(--cs-series-1)' }]}
+        data={t.weekdays.map((day, i) => ({ label: day, short: day.slice(0, 3), values: [breakdown.weekdays[i]] }))}
       />
     </ChartCard>
   )
 }
 
-export function HoursChart({ breakdown }: { breakdown: SalesBreakdown }) {
+export function HoursChart({ breakdown, language }: { breakdown: SalesBreakdown; language: string }) {
+  const t = adminText(language)
   const two = (n: number) => String(n).padStart(2, '0')
   return (
-    <ChartCard title="What time customers buy" hint="Paid orders by hour, Jakarta time">
+    <ChartCard title={t.whatTime}>
       <ColumnChart
-        title="Paid orders by hour of the day"
+        title={t.whatTime}
         format="count"
-        series={[{ name: 'Paid orders', color: 'var(--cs-series-1)' }]}
-        data={breakdown.hours.map((count, hour) => ({ label: `${two(hour)}:00 to ${two(hour)}:59`, short: two(hour), values: [count] }))}
+        series={[{ name: t.paidOrders, color: 'var(--cs-series-1)' }]}
+        data={breakdown.hours.map((count, hour) => ({ label: t.hourRange(two(hour)), short: two(hour), values: [count] }))}
       />
     </ChartCard>
   )

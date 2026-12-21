@@ -1,6 +1,7 @@
 import { APIError, type CollectionConfig, type Where } from 'payload'
 
 import { hasRole } from '../access/index.ts'
+import { both } from '../fields/admin-cells.ts'
 
 /**
  * One line of an order. Title, authors and price are copied (snapshot) from the catalog when the order is
@@ -9,9 +10,9 @@ import { hasRole } from '../access/index.ts'
  */
 export const OrderItems: CollectionConfig = {
   slug: 'order-items',
+  labels: { singular: both('Order line', 'Baris pesanan'), plural: both('Order lines', 'Baris pesanan') },
   admin: {
-    group: 'Technical',
-    description: 'The books on each order, with the title and price frozen at checkout. You normally read these inside the order.',
+    group: both('Technical', 'Teknis'),
     useAsTitle: 'title',
     defaultColumns: ['title', 'order', 'unitAmount'],
   },
@@ -33,16 +34,15 @@ export const OrderItems: CollectionConfig = {
     delete: () => false,
   },
   fields: [
-    { name: 'order', type: 'relationship', relationTo: 'orders', required: true, index: true },
-    { name: 'book', type: 'relationship', relationTo: 'books', required: true, index: true },
-    { name: 'title', type: 'text', required: true },
-    { name: 'authors', type: 'text', required: true },
+    { name: 'order', label: both('Order', 'Pesanan'), type: 'relationship', relationTo: 'orders', required: true, index: true },
+    { name: 'book', label: both('Book', 'Buku'), type: 'relationship', relationTo: 'books', required: true, index: true },
+    { name: 'title', label: both('Title', 'Judul'), type: 'text', required: true },
+    { name: 'authors', label: both('Authors', 'Penulis'), type: 'text', required: true },
     {
-      name: 'unitAmount',
+      name: 'unitAmount', label: both('Unit price', 'Harga satuan'),
       type: 'number',
       required: true,
       min: 0,
-      admin: { description: 'In the currency of the order. IDR: whole rupiah. USD: cents.' },
     },
   ],
 }

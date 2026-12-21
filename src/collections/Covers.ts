@@ -2,17 +2,17 @@ import { ValidationError, type CollectionConfig } from 'payload'
 
 import { isStaff } from '../access/index.ts'
 import { revalidateCatalogAfterChange, revalidateCatalogAfterDelete } from '../lib/catalog/revalidate.ts'
+import { both, say } from '../fields/admin-cells.ts'
 
 const MAX_COVER_BYTES = 5 * 1024 * 1024
 
 export const Covers: CollectionConfig = {
   slug: 'covers',
-  labels: { singular: 'Cover', plural: 'Covers' },
+  labels: { singular: both('Cover', 'Sampul'), plural: both('Covers', 'Sampul') },
   admin: {
-    group: 'Catalog',
+    group: both('Catalog', 'Katalog'),
     useAsTitle: 'alt',
     defaultColumns: ['alt', 'filename', 'updatedAt'],
-    description: 'Cover images. Upload one here, then pick it on the book. Portrait 2:3 (for example 1200 x 1800) looks best.',
   },
   access: {
     // Covers are marketing images and are shown to guests.
@@ -40,7 +40,7 @@ export const Covers: CollectionConfig = {
         const size = req.file?.size
         if (typeof size === 'number' && size > MAX_COVER_BYTES) {
           throw new ValidationError({
-            errors: [{ message: 'Cover images must be 5 MB or smaller.', path: 'file' }],
+            errors: [{ message: say(req, 'Cover images must be 5 MB or smaller.', 'Gambar sampul maksimal 5 MB.'), path: 'file' }],
           })
         }
         return data
@@ -49,11 +49,11 @@ export const Covers: CollectionConfig = {
   },
   fields: [
     {
-      name: 'alt',
+      name: 'alt', label: both('Image description', 'Deskripsi gambar'),
       type: 'text',
       required: true,
       maxLength: 200,
-      admin: { description: 'Short description for screen readers, e.g. the book title.' },
+      admin: { description: both('The book title is enough.', 'Cukup judul bukunya.') },
     },
   ],
 }

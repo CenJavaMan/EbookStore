@@ -3,6 +3,8 @@ import type { DefaultServerCellComponentProps } from 'payload'
 import { formatAmount, isCurrency } from '@/lib/currency'
 import { REPORT_TIME_ZONE } from '@/lib/reports/period'
 
+import { adminText, localeOf } from './i18n'
+
 /**
  * Table cells for the admin lists. They turn stored values (status codes, minor-unit amounts, ids, UTC
  * timestamps) into what the store owner actually reads. All are server components: no client JavaScript.
@@ -10,31 +12,29 @@ import { REPORT_TIME_ZONE } from '@/lib/reports/period'
 
 type Tone = 'good' | 'warn' | 'bad' | 'muted'
 
-const STATUS: Record<string, { tone: Tone; label: string }> = {
-  paid: { tone: 'good', label: 'Paid' },
-  succeeded: { tone: 'good', label: 'Succeeded' },
-  active: { tone: 'good', label: 'Active' },
-  published: { tone: 'good', label: 'Published' },
-  pending: { tone: 'warn', label: 'Waiting for payment' },
-  draft: { tone: 'warn', label: 'Draft' },
-  failed: { tone: 'bad', label: 'Failed' },
-  late: { tone: 'bad', label: 'Late: refund needed' },
-  expired: { tone: 'muted', label: 'Expired' },
-  cancelled: { tone: 'muted', label: 'Cancelled' },
-  refunded: { tone: 'muted', label: 'Refunded' },
-  revoked: { tone: 'muted', label: 'Revoked' },
-  want_to_read: { tone: 'warn', label: 'Want to read' },
-  finished: { tone: 'good', label: 'Finished' },
+const TONE: Record<string, Tone> = {
+  paid: 'good',
+  succeeded: 'good',
+  active: 'good',
+  published: 'good',
+  finished: 'good',
+  pending: 'warn',
+  draft: 'warn',
+  want_to_read: 'warn',
+  failed: 'bad',
+  expired: 'muted',
+  cancelled: 'muted',
+  revoked: 'muted',
 }
 
 /** A coloured pill for a status value. Shared with the home page and the sales view. */
-export function StatusPill({ value }: { value: unknown }) {
-  const known = typeof value === 'string' ? STATUS[value] : undefined
-  const label = known?.label ?? (typeof value === 'string' && value ? value.charAt(0).toUpperCase() + value.slice(1) : '–')
-  return <span className={`cs-pill cs-pill--${known?.tone ?? 'muted'}`}>{label}</span>
+export function StatusPill({ value, language }: { value: unknown; language?: string }) {
+  const code = typeof value === 'string' ? value : ''
+  const label = adminText(language).statuses[code] ?? (code ? code.charAt(0).toUpperCase() + code.slice(1) : '–')
+  return <span className={`cs-pill cs-pill--${TONE[code] ?? 'muted'}`}>{label}</span>
 }
 
-export const StatusCell = ({ cellData }: DefaultServerCellComponentProps) => <StatusPill value={cellData} />
+export const StatusCell = ({ cellData, i18n }: DefaultServerCellComponentProps) => <StatusPill value={cellData} language={i18n.language} />
 
 /** An amount stored in minor units, shown in the row's own currency (Rp 149.000, $9.99). */
 export function MoneyCell({ cellData, rowData }: DefaultServerCellComponentProps) {
@@ -63,12 +63,12 @@ const idOf = (value: unknown): number | null => {
 }
 
 /** The customer behind an order or library entry: their name, with the email underneath. */
-export async function BuyerCell({ cellData, payload }: DefaultServerCellComponentProps) {
+export async function BuyerCell({ cellData, payload, i18n }: DefaultServerCellComponentProps) {
   const id = idOf(cellData)
   if (id === null) return <span>–</span>
   // Lists like this are only reachable by staff, who may see every account's name and email.
   const user = await payload.findByID({ collection: 'users', id, depth: 0, overrideAccess: true, select: { name: true, email: true } }).catch(() => null)
-  if (!user) return <span>Deleted account</span>
+  if (!user) return <span>{adminText(i18n.language).deletedAccount}</span>
   return (
     <span>
       {user.name}
@@ -78,11 +78,11 @@ export async function BuyerCell({ cellData, payload }: DefaultServerCellComponen
 }
 
 /** The book behind a library entry or order line, by title. */
-export async function BookCell({ cellData, payload }: DefaultServerCellComponentProps) {
+export async function BookCell({ cellData, payload, i18n }: DefaultServerCellComponentProps) {
   const id = idOf(cellData)
   if (id === null) return <span>–</span>
   const book = await payload.findByID({ collection: 'books', id, depth: 0, overrideAccess: true, select: { title: true, authors: true } }).catch(() => null)
-  if (!book) return <span>Removed book</span>
+  if (!book) return <span>{adminText(i18n.language).removedBook}</span>
   return (
     <span>
       {book.title}
@@ -91,15 +91,15 @@ export async function BookCell({ cellData, payload }: DefaultServerCellComponent
   )
 }
 
-const DATE_TIME = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: REPORT_TIME_ZONE })
+const DATE_OPTIONS: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: REPORT_TIME_ZONE }
 
-/** "21 Dec 2026, 07:16 WIB" for a stored UTC time. */
-export const formatWib = (value: string | number | Date): string => `${DATE_TIME.format(new Date(value))} WIB`
+/** "21 Dec 2026, 07:16 WIB" for a stored UTC time, in the admin's language. */
+export const formatWib = (value: string | number | Date, language?: string): string => `${new Intl.DateTimeFormat(localeOf(language), DATE_OPTIONS).format(new Date(value))} WIB`
 
 /** Stored times are UTC. The owner reads Jakarta time, so show that (and say so). */
-export function DateTimeCell({ cellData }: DefaultServerCellComponentProps) {
+export function DateTimeCell({ cellData, i18n }: DefaultServerCellComponentProps) {
   if (!cellData) return <span>–</span>
   const date = new Date(cellData as string | number)
   if (Number.isNaN(date.getTime())) return <span>–</span>
-  return <span style={{ whiteSpace: 'nowrap' }}>{DATE_TIME.format(date)} WIB</span>
+  return <span style={{ whiteSpace: 'nowrap' }}>{formatWib(date, i18n.language)}</span>
 }

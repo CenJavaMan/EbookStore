@@ -10,7 +10,7 @@ type Viewer = { id: number | string; role?: Role | null }
  *
  * Staff may always access files (they manage the catalog). Buyers may access a
  * file only if they hold an ACTIVE entitlement for the book (created when an order
- * is paid, revoked on refund). Anything else is denied: this function fails CLOSED.
+ * is paid). Anything else is denied: this function fails CLOSED.
  */
 export async function canAccessBookFile(args: {
   user: Viewer

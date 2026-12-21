@@ -13,6 +13,7 @@ const validateSlug: TextFieldSingleValidation = (value) =>
  */
 export const slugField = (sourceField: string): TextField => ({
   name: 'slug',
+  label: { en: 'Slug', id: 'Alamat halaman (slug)' },
   type: 'text',
   required: true,
   unique: true,
@@ -20,7 +21,6 @@ export const slugField = (sourceField: string): TextField => ({
   maxLength: 100,
   admin: {
     position: 'sidebar',
-    description: 'URL identifier. Generated from the title or name when left empty.',
   },
   hooks: {
     beforeValidate: [

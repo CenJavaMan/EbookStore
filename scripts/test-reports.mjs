@@ -1,5 +1,5 @@
 /**
- * Black-box test for the owner's sales report (PR10): the numbers per currency, refunds, periods and Jakarta day
+ * Black-box test for the owner's sales report (PR10): the numbers per currency, periods and Jakarta day
  * boundaries, the best-seller list, access control, and the CSV export (including spreadsheet formula injection).
  * Run through the test runner:
  *
@@ -87,7 +87,7 @@ async function send(payment, type) {
   const body = JSON.stringify({ id: `evt_${randomBytes(8).toString('hex')}`, type, reference: payment.reference, amount: Number(payment.amount), currency: payment.currency, occurredAt: new Date().toISOString() })
   return fetch(`${BASE}/webhooks/payments/simulator`, { method: 'POST', headers: { [SIGNATURE_HEADER]: signBody(SECRET, body) }, body })
 }
-/** Real purchase path. `outcome`: paid, refunded or pending. */
+/** Real purchase path. `outcome`: paid, failed or pending. */
 async function order(label, locale, books, outcome = 'paid') {
   const buyer = await makeBuyer(label, locale)
   for (const book of books) await addBook(buyer.s, book)
@@ -97,19 +97,18 @@ async function order(label, locale, books, outcome = 'paid') {
     await submitForm(buyer.s, `/orders/${number}`, payForm, {}, { page: await buyer.s.get(`/orders/${number}`) })
     const [o] = await sql('select id from orders where order_number = $1', [number])
     const [payment] = await sql('select * from payments where order_id = $1 order by id desc limit 1', [o.id])
-    if ((await send(payment, 'payment.succeeded')).status !== 200) throw new Error('payment failed')
-    if (outcome === 'refunded' && (await send(payment, 'payment.refunded')).status !== 200) throw new Error('refund failed')
+    if ((await send(payment, outcome === 'failed' ? 'payment.failed' : 'payment.succeeded')).status !== 200) throw new Error('webhook failed')
   }
   return { ...buyer, number }
 }
 
 await order('b1', 'id', [A, B]) // IDR 150000 paid
-await order('b2', 'id', [A], 'refunded') // IDR 100000 refunded
+await order('b2', 'id', [A], 'failed') // not a sale
 await order('b3', 'en', [B, C]) // USD 700 paid
 await order('b4', 'en', [A], 'pending') // not a sale
 const b5 = await order('b5', 'id', [C, D]) // IDR 50000 paid, then moved 40 days into the past
 await sql("update orders set paid_at = now() - interval '40 days', created_at = now() - interval '40 days' where order_number = $1", [b5.number])
-console.log('Setup: b1 IDR 150.000, b2 IDR 100.000 refunded, b3 USD 7.00, b4 unpaid, b5 IDR 50.000 paid 40 days ago\n')
+console.log('Setup: b1 IDR 150.000, b2 failed, b3 USD 7.00, b4 unpaid, b5 IDR 50.000 paid 40 days ago\n')
 
 const staff = new Session({ locale: 'en' })
 await submitForm(staff, '/login', hasField('email'), { email: email('owner'), password: PASSWORD })
@@ -127,55 +126,54 @@ const report = async (query = '') => (await staff.get(`/admin/sales${query}`)).h
 // --- the numbers ---------------------------------------------------------------------------------------
 console.log('Last 30 days')
 const r30 = await report()
-check('the report page opens for the owner', r30.includes('Jakarta time') && r30.includes('Download CSV'))
+check('the report page opens for the owner', r30.includes('id="cs-IDR"') && r30.includes('Download CSV'))
 const idr = section(r30, 'IDR')
-check('IDR: gross 250.000, refunded 100.000, net 150.000', money(idr, 'Gross sales') === 'Rp 250.000' && money(idr, 'Refunded') === 'Rp 100.000' && money(idr, 'Net revenue') === 'Rp 150.000', idr?.slice(0, 200))
-check('IDR: 2 paid orders, 2 books still sold, 2 buyers, average 150.000 per kept order', count(idr, 'Paid orders') === 2 && count(idr, 'Books sold') === 2 && count(idr, 'Buyers') === 2 && money(idr, 'Average order') === 'Rp 150.000')
-check('IDR: the refunded order is counted as one refund', /Refunded Rp 100\.000 1 order/.test(idr))
+check('IDR: revenue 150.000', money(idr, 'Revenue') === 'Rp 150.000', idr?.slice(0, 200))
+check('IDR: 1 paid order, 2 books, 1 buyer, average 150.000', count(idr, 'Paid orders') === 1 && count(idr, 'Books sold') === 2 && count(idr, 'Buyers') === 1 && money(idr, 'Average order') === 'Rp 150.000')
 check('the order from 40 days ago is not in this period', !idr.includes('Rp 300.000') && !idr.includes('Rp 200.000'))
 const usd = section(r30, 'USD')
-check('USD: gross, net $7.00, nothing refunded, 1 order, 2 books', money(usd, 'Gross sales') === '$7.00' && money(usd, 'Net revenue') === '$7.00' && money(usd, 'Refunded') === '$0.00' && count(usd, 'Paid orders') === 1 && count(usd, 'Books sold') === 2 && count(usd, 'Buyers') === 1)
+check('USD: revenue $7.00, 1 order, 2 books, 1 buyer', money(usd, 'Revenue') === '$7.00' && count(usd, 'Paid orders') === 1 && count(usd, 'Books sold') === 2 && count(usd, 'Buyers') === 1)
 check('currencies are never mixed in one section', !idr.includes('$') && !usd.includes('Rp'))
 const orders30 = text(r30.slice(r30.indexOf('id="cs-orders"')))
-check('orders placed: 4 in 30 days, 3 paid, conversion 75%', count(orders30, 'Orders placed') === 4 && orders30.includes('75.0%'), orders30.slice(0, 200))
+check('orders placed: 4 in 30 days, 2 paid, conversion 50%', count(orders30, 'Orders placed') === 4 && orders30.includes('50.0%'), orders30.slice(0, 200))
 check('new customers: all 5 accounts, and 1 order is still waiting', count(orders30, 'New customers') === 5 && count(orders30, 'Open orders now') === 1)
-check('status breakdown lists paid, pending and refunded', /paid 2 · pending 1 · refunded 1/.test(orders30), orders30.match(/Orders placed by status:[^.]*/)?.[0])
+check('the outcomes chart lists paid, waiting and failed', /Paid\s+2 · 50%[\s\S]*Waiting for payment\s+1 · 25%[\s\S]*Failed\s+1 · 25%/.test(text(r30)))
 const top = text(r30.slice(r30.indexOf('id="cs-top"')))
-check('best sellers are ordered by copies still sold, ties by title (Beta 2, then Alpha 1, Gamma 1)', top.indexOf('Beta Guide') < top.indexOf('Alpha Tales') && top.indexOf('Alpha Tales') < top.indexOf('Gamma Notes'), top.slice(0, 300))
-check('a refunded sale is not a best seller sale (Alpha sold once, to b1)', /Alpha Tales Test Author 1 Rp 100\.000/.test(top), top.slice(0, 400))
+check('best sellers are ordered by copies sold, ties by title (Beta 2, then Alpha 1, Gamma 1)', top.indexOf('Beta Guide') < top.indexOf('Alpha Tales') && top.indexOf('Alpha Tales') < top.indexOf('Gamma Notes'), top.slice(0, 300))
+check('a failed payment is not a sale (Alpha sold once, to b1)', /Alpha Tales Test Author 1 Rp 100\.000/.test(top), top.slice(0, 400))
 check('revenue per currency per book (Beta: Rp 50.000 and $5.00)', /Beta Guide Test Author 2 Rp 50\.000 \$5\.00/.test(top))
 
 console.log('\nOther periods')
 const r90 = await report('?period=90d')
 const idr90 = section(r90, 'IDR')
-check('90 days adds the old order: gross 300.000, net 200.000, 3 orders, 4 books, 3 buyers', money(idr90, 'Gross sales') === 'Rp 300.000' && money(idr90, 'Net revenue') === 'Rp 200.000' && count(idr90, 'Paid orders') === 3 && count(idr90, 'Books sold') === 4 && count(idr90, 'Buyers') === 3, idr90?.slice(0, 200))
+check('90 days adds the old order: revenue 200.000, 2 orders, 4 books, 2 buyers', money(idr90, 'Revenue') === 'Rp 200.000' && count(idr90, 'Paid orders') === 2 && count(idr90, 'Books sold') === 4 && count(idr90, 'Buyers') === 2, idr90?.slice(0, 200))
 const r7 = await report('?period=7d')
-check('7 days gives the same figures as 30 days here', money(section(r7, 'IDR'), 'Net revenue') === 'Rp 150.000')
+check('7 days gives the same figures as 30 days here', money(section(r7, 'IDR'), 'Revenue') === 'Rp 150.000')
 const rall = await report('?period=all')
-check('"all time" includes everything and charts by day while the span is short', money(section(rall, 'IDR'), 'Net revenue') === 'Rp 200.000' && rall.includes('Net revenue per day'))
+check('"all time" includes everything and charts by day while the span is short', money(section(rall, 'IDR'), 'Revenue') === 'Rp 200.000' && rall.includes('Revenue per day'))
 const orders90 = text(r90.slice(r90.indexOf('id="cs-orders"')))
-check('orders placed in 90 days: 5, conversion 80%', count(orders90, 'Orders placed') === 5 && orders90.includes('80.0%'))
+check('orders placed in 90 days: 5, conversion 60%', count(orders90, 'Orders placed') === 5 && orders90.includes('60.0%'))
 const old = await report('?from=2020-01-01&to=2020-01-31')
 check('a range with no sales says so', old.includes('No paid orders in this period yet.'))
 const today = dayOf(new Date())
 const todayOnly = await report(`?from=${today}&to=${today}`)
-check('a custom one-day range (today) works', money(section(todayOnly, 'IDR'), 'Net revenue') === 'Rp 150.000')
+check('a custom one-day range (today) works', money(section(todayOnly, 'IDR'), 'Revenue') === 'Rp 150.000')
 const garbage = await report('?from=2026-02-30&to=nope')
-check('a bad range falls back to 30 days instead of failing', money(section(garbage, 'IDR'), 'Net revenue') === 'Rp 150.000')
+check('a bad range falls back to 30 days instead of failing', money(section(garbage, 'IDR'), 'Revenue') === 'Rp 150.000')
 const injection = await report(`?from=${encodeURIComponent('"><script>alert(1)</script>')}&to=x`)
-check('query values are never echoed as markup', !injection.includes('<script>alert(1)') && injection.includes('Jakarta time'))
+check('query values are never echoed as markup', !injection.includes('<script>alert(1)') && injection.includes('Download CSV'))
 
 // --- access ---------------------------------------------------------------------------------------------------
 console.log('\nAccess')
 const guest = new Session({ locale: 'en' })
 const guestPage = await guest.get('/admin/sales')
-check('a guest cannot see the report (sent to log in)', guestPage.status !== 200 || !guestPage.html.includes('Net revenue'), String(guestPage.status))
+check('a guest cannot see the report (sent to log in)', guestPage.status !== 200 || !guestPage.html.includes('Download CSV'), String(guestPage.status))
 const buyerPage = await makeBuyer('curious', 'en')
 const bp = await buyerPage.s.get('/admin/sales')
-check('a buyer cannot see any figures', !bp.html.includes('Net revenue') && !bp.html.includes('Rp 150.000'))
+check('a buyer cannot see any figures', !bp.html.includes('Download CSV') && !bp.html.includes('Rp 150.000'))
 const superSession = new Session({ locale: 'en' })
 await submitForm(superSession, '/login', hasField('email'), { email: email('superadmin'), password: PASSWORD })
-check('the superadmin can open it too', (await superSession.get('/admin/sales')).html.includes('Net revenue'))
+check('the superadmin can open it too', (await superSession.get('/admin/sales')).html.includes('Download CSV'))
 const home = await staff.get('/admin')
 check('the admin home shows a 30 day summary with a link to the report', home.html.includes('Last 30 days') && home.html.includes('/admin/sales'))
 
@@ -208,16 +206,16 @@ const parseCsv = (input) => {
 }
 const rows = parseCsv(csv.text)
 const [header, ...lines] = rows
-check('the header names every column', header.join() === 'order_number,paid_at_utc,status,currency,book_id,book_title,unit_amount_minor_units')
-const dbLines = await sql("select count(*)::int n from order_items i join orders o on o.id = i.order_id where o.status in ('paid','refunded')")
-check('one row per book sold, matching the database (7 lines, refunds included)', lines.length === 7 && lines.length === dbLines[0].n, String(lines.length))
-const sumBy = (cur) => lines.filter((l) => l[3] === cur).reduce((n, l) => n + Number(l[6]), 0)
-check('amounts add up to the same gross as the report (IDR 300.000, USD 700)', sumBy('IDR') === 300000 && sumBy('USD') === 700)
+check('the header names every column', header.join() === 'order_number,paid_at_utc,currency,book_id,book_title,unit_amount_minor_units')
+const dbLines = await sql("select count(*)::int n from order_items i join orders o on o.id = i.order_id where o.status = 'paid'")
+check('one row per book sold, matching the database (6 lines)', lines.length === 6 && lines.length === dbLines[0].n, String(lines.length))
+const sumBy = (cur) => lines.filter((l) => l[2] === cur).reduce((n, l) => n + Number(l[5]), 0)
+check('amounts add up to the same revenue as the report (IDR 200.000, USD 700)', sumBy('IDR') === 200000 && sumBy('USD') === 700)
 check('rows are in paid order, oldest first', lines.every((l, i) => i === 0 || lines[i - 1][1] <= l[1]) && lines[0][0] === b5.number)
-const evil = lines.find((l) => l[4] === String(D.id))
-check('a book title that is a spreadsheet formula is exported as text, not as a formula', evil && evil[5] === `'${EVIL}`, evil?.[5])
+const evil = lines.find((l) => l[3] === String(D.id))
+check('a book title that is a spreadsheet formula is exported as text, not as a formula', evil && evil[4] === `'${EVIL}`, evil?.[4])
 const narrow = await csvRaw(staff, '?period=7d')
-check('the CSV honours the period (7 days: 5 lines without the old order)', parseCsv(narrow.text).length - 1 === 5)
+check('the CSV honours the period (7 days: 4 lines without the old order)', parseCsv(narrow.text).length - 1 === 4)
 check('an empty period is a header only', parseCsv((await csvRaw(staff, '?from=2020-01-01&to=2020-01-31')).text).length === 1)
 
 await db.end()

@@ -306,12 +306,12 @@ check('the currency cannot be edited', (await set(smId, { currency: 'IDR' })) !=
 check('the order cannot be moved to another account', (await set(smId, { user: b1.id })) !== null)
 check('the expiry cannot be edited', (await set(smId, { expiresAt: new Date(Date.now() + 1e9).toISOString() })) !== null)
 check('the order number cannot be edited', (await set(smId, { orderNumber: 'CS-0000000000' })) !== null)
-check('paid can be refunded', (await set(smId, { status: 'refunded' })) === null)
-check('refunded is final', (await set(smId, { status: 'paid' })) !== null)
+check('paid is final: there is no refunded status', (await set(smId, { status: 'refunded' })) !== null)
 const expId = await idOf(nB8)
-check('expired is final: it cannot be paid late', (await set(expId, { status: 'paid' })) !== null)
+check('an expired order cannot go back to pending', (await set(expId, { status: 'pending' })) !== null)
+check('but money that arrives late still pays it', (await set(expId, { status: 'paid' })) === null)
 const cancId = await idOf(n1)
-check('cancelled is final', (await set(cancId, { status: 'paid' })) !== null)
+check('the same goes for a cancelled order', (await set(cancId, { status: 'pending' })) !== null && (await set(cancId, { status: 'paid' })) === null)
 const createPaid = await rejects(
   payload.create({
     collection: 'orders',

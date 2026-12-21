@@ -9,7 +9,7 @@ import {
 } from 'payload'
 
 import { hasRole, isStaff } from '../access/index.ts'
-import { cell, timestampField } from '../fields/admin-cells.ts'
+import { both, cell, say, timestampField } from '../fields/admin-cells.ts'
 import { slugField } from '../fields/slug.ts'
 import { CURRENCIES, isCurrency } from '../lib/currency.ts'
 import { revalidateCatalogAfterChange, revalidateCatalogAfterDelete } from '../lib/catalog/revalidate.ts'
@@ -43,11 +43,11 @@ const validateLanguage: TextFieldSingleValidation = (value) =>
 
 export const Books: CollectionConfig = {
   slug: 'books',
+  labels: { singular: both('Book', 'Buku'), plural: both('Books', 'Buku') },
   admin: {
-    group: 'Catalog',
+    group: both('Catalog', 'Katalog'),
     useAsTitle: 'title',
     defaultColumns: ['title', 'authors', 'status', 'prices', 'updatedAt'],
-    description: 'Your catalog. A book needs a cover and at least one ebook file (PDF or EPUB) before it can be published.',
   },
   access: {
     // Guests and buyers see published books only. Staff see everything.
@@ -68,7 +68,7 @@ export const Books: CollectionConfig = {
 
         const cover = 'cover' in data ? data.cover : originalDoc?.cover
         const errors: { message: string; path: string }[] = []
-        if (!cover) errors.push({ message: 'A cover is required to publish.', path: 'cover' })
+        if (!cover) errors.push({ message: say(req, 'A cover is required to publish.', 'Sampul wajib ada untuk menerbitkan.'), path: 'cover' })
 
         let fileCount = 0
         if (originalDoc?.id) {
@@ -82,7 +82,7 @@ export const Books: CollectionConfig = {
         }
         if (fileCount === 0) {
           errors.push({
-            message: 'Save the book as a draft and upload at least one ebook file (PDF or EPUB) before publishing.',
+            message: say(req, 'Save the book as a draft and upload at least one ebook file (PDF or EPUB) before publishing.', 'Simpan buku sebagai draf dan unggah minimal satu file ebook (PDF atau EPUB) sebelum menerbitkan.'),
             path: 'status',
           })
         }
@@ -101,7 +101,7 @@ export const Books: CollectionConfig = {
           req.payload.count({ collection: 'entitlements', where: { book: { equals: id } }, overrideAccess: true, req }),
         ])
         if (ordered.totalDocs > 0 || owned.totalDocs > 0) {
-          throw new APIError('This book has been ordered and cannot be deleted. Unpublish it instead.', 400, null, true)
+          throw new APIError(say(req, 'This book has been ordered and cannot be deleted. Unpublish it instead.', 'Buku ini sudah pernah dipesan sehingga tidak bisa dihapus. Batalkan penerbitannya saja.'), 400, null, true)
         }
         // Remove the book from every cart first (cart rows cannot be nulled by the database).
         await req.payload.delete({ collection: 'cart-items', where: { book: { equals: id } }, overrideAccess: true, req })
@@ -116,10 +116,10 @@ export const Books: CollectionConfig = {
     ],
   },
   fields: [
-    { name: 'title', type: 'text', required: true, maxLength: 200 },
+    { name: 'title', label: both('Title', 'Judul'), type: 'text', required: true, maxLength: 200 },
     slugField('title'),
     {
-      name: 'authors',
+      name: 'authors', label: both('Authors', 'Penulis'),
       type: 'text',
       hasMany: true,
       required: true,
@@ -128,18 +128,18 @@ export const Books: CollectionConfig = {
       maxLength: 120,
       admin: { components: { Cell: cell('ListCell') } },
     },
-    { name: 'description', type: 'textarea', required: true, maxLength: 5000 },
+    { name: 'description', label: both('Description', 'Deskripsi'), type: 'textarea', required: true, maxLength: 5000 },
     {
-      name: 'prices',
+      name: 'prices', label: both('Prices', 'Harga'),
       type: 'array',
       required: true,
       minRows: 1,
       maxRows: CURRENCIES.length,
-      labels: { singular: 'Price', plural: 'Prices' },
+      labels: { singular: both('Price', 'Harga'), plural: both('Prices', 'Harga') },
       validate: validatePrices,
       admin: {
         description:
-          'One price per currency, set explicitly (no automatic conversion). IDR in whole rupiah (149000 = Rp149.000), USD in cents (999 = $9.99). The preview below shows what customers will see.',
+          both('IDR in rupiah, USD in cents (999 = $9.99).', 'IDR dalam rupiah, USD dalam sen (999 = $9.99).'),
         components: { Cell: cell('PricesCell') },
       },
       fields: [
@@ -147,12 +147,12 @@ export const Books: CollectionConfig = {
           type: 'row',
           fields: [
             {
-              name: 'currency',
+              name: 'currency', label: both('Currency', 'Mata uang'),
               type: 'select',
               required: true,
               options: CURRENCIES.map((currency) => ({ label: currency, value: currency })),
             },
-            { name: 'amount', type: 'number', required: true, min: 0, validate: validateAmount },
+            { name: 'amount', label: both('Amount', 'Jumlah'), type: 'number', required: true, min: 0, validate: validateAmount },
           ],
         },
       ],
@@ -163,31 +163,30 @@ export const Books: CollectionConfig = {
       admin: { components: { Field: '/components/admin/price-preview#PricePreview' } },
     },
     {
-      name: 'categories',
+      name: 'categories', label: both('Categories', 'Kategori'),
       type: 'relationship',
       relationTo: 'categories',
       hasMany: true,
     },
-    { name: 'cover', type: 'upload', relationTo: 'covers' },
+    { name: 'cover', label: both('Cover', 'Sampul'), type: 'upload', relationTo: 'covers' },
     {
       type: 'row',
       fields: [
         {
-          name: 'language',
+          name: 'language', label: both('Language', 'Bahasa'),
           type: 'text',
           required: true,
           defaultValue: 'en',
           maxLength: 2,
           validate: validateLanguage,
-          admin: { description: 'ISO 639-1 code, e.g. en' },
         },
-        { name: 'pageCount', type: 'number', label: 'Pages', min: 1, validate: validatePageCount },
+        { name: 'pageCount', label: both('Pages', 'Halaman'), type: 'number', min: 1, validate: validatePageCount },
       ],
     },
     {
       type: 'row',
       fields: [
-        { name: 'publisher', type: 'text', maxLength: 120 },
+        { name: 'publisher', label: both('Publisher', 'Penerbit'), type: 'text', maxLength: 120 },
         {
           name: 'isbn',
           type: 'text',
@@ -202,19 +201,18 @@ export const Books: CollectionConfig = {
                   : undefined,
             ],
           },
-          admin: { description: 'Hyphens and spaces are removed automatically.' },
         },
       ],
     },
     {
-      name: 'status',
+      name: 'status', label: both('Status', 'Status'),
       type: 'select',
       required: true,
       defaultValue: 'draft',
       index: true,
       options: [
-        { label: 'Draft', value: 'draft' },
-        { label: 'Published', value: 'published' },
+        { label: both('Draft', 'Draf'), value: 'draft' },
+        { label: both('Published', 'Terbit'), value: 'published' },
       ],
       admin: { position: 'sidebar', components: { Cell: cell('StatusCell') } },
     },
@@ -224,10 +222,10 @@ export const Books: CollectionConfig = {
       admin: { position: 'sidebar', components: { Field: '/components/admin/publish-checklist#PublishChecklist' } },
     },
     {
-      name: 'publishedAt',
+      name: 'publishedAt', label: both('Published at', 'Tanggal terbit'),
       type: 'date',
       admin: { position: 'sidebar', readOnly: true, date: { pickerAppearance: 'dayAndTime' } },
     },
-    timestampField('updatedAt', 'Last edited'),
+    timestampField('updatedAt', both('Last edited', 'Terakhir diubah')),
   ],
 }

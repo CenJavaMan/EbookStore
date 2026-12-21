@@ -35,7 +35,6 @@ export default async function SimulatorPage({ params }: PageProps<'/pay/simulato
   if (!payment || !order) notFound()
 
   const canPay = payment.status === 'pending' && order.status === 'pending'
-  const canRefund = payment.status === 'succeeded'
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-6 py-6">
@@ -72,16 +71,6 @@ export default async function SimulatorPage({ params }: PageProps<'/pay/simulato
             </form>
           ))}
         </div>
-      )}
-
-      {canRefund && (
-        <form action={simulatePaymentAction}>
-          <input type="hidden" name="reference" value={reference} />
-          <input type="hidden" name="outcome" value="refund" />
-          <button type="submit" className={`${button} w-full border hover:bg-muted`}>
-            {t.simulatorRefund}
-          </button>
-        </form>
       )}
 
       <Link href={`/orders/${order.orderNumber}?returned=1`} className="text-center text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">

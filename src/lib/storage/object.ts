@@ -22,7 +22,7 @@ const FORMAT_TYPES = { pdf: 'application/pdf', epub: 'application/epub+zip' } as
  * Streams a book file from the private bucket through the server, honouring Range requests.
  *
  * The in-browser readers use this instead of a signed URL: the browser never sees a bucket address, the bucket
- * needs no CORS rules, and ownership is checked on EVERY request, so a refund stops reading at once.
+ * needs no CORS rules, and ownership is checked on EVERY request, so revoked access stops reading at once.
  * Call it only after the caller has verified that this user may have the file.
  */
 export async function streamBookFile(args: {

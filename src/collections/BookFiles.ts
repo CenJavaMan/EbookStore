@@ -5,6 +5,7 @@ import { isStaff } from '../access/index.ts'
 import { revalidateCatalogAfterChange, revalidateCatalogAfterDelete } from '../lib/catalog/revalidate.ts'
 import { relationId } from '../lib/relation.ts'
 import { createBookFileUrl, type SignedUrlPurpose } from '../lib/storage/signed-url.ts'
+import { both, say } from '../fields/admin-cells.ts'
 
 const MIME_TO_FORMAT: Record<string, 'pdf' | 'epub'> = {
   'application/pdf': 'pdf',
@@ -66,12 +67,11 @@ const downloadEndpoint: Endpoint = {
  */
 export const BookFiles: CollectionConfig = {
   slug: 'book-files',
-  labels: { singular: 'Book file', plural: 'Book files' },
+  labels: { singular: both('Ebook file', 'File ebook'), plural: both('Ebook files', 'File ebook') },
   admin: {
-    group: 'Catalog',
+    group: both('Catalog', 'Katalog'),
     useAsTitle: 'filename',
     defaultColumns: ['filename', 'book', 'format', 'filesize', 'updatedAt'],
-    description: 'The ebook files customers receive. Choose the book, then upload one PDF and/or one EPUB. One purchase gives access to both formats.',
   },
   access: {
     read: isStaff,
@@ -97,7 +97,7 @@ export const BookFiles: CollectionConfig = {
         const format = mimeType ? MIME_TO_FORMAT[mimeType] : undefined
         if (!format) {
           throw new ValidationError({
-            errors: [{ message: 'Only PDF and EPUB files are allowed.', path: 'file' }],
+            errors: [{ message: say(req, 'Only PDF and EPUB files are allowed.', 'Hanya file PDF dan EPUB yang diizinkan.'), path: 'file' }],
           })
         }
 
@@ -118,7 +118,7 @@ export const BookFiles: CollectionConfig = {
           if (totalDocs > 0) {
             throw new ValidationError({
               errors: [
-                { message: `This book already has a ${format.toUpperCase()} file. Delete it first.`, path: 'book' },
+                { message: say(req, `This book already has a ${format.toUpperCase()} file. Delete it first.`, `Buku ini sudah punya file ${format.toUpperCase()}. Hapus dulu file itu.`), path: 'book' },
               ],
             })
           }
@@ -150,14 +150,14 @@ export const BookFiles: CollectionConfig = {
           req,
         })
         if (totalDocs === 0) {
-          throw new APIError('Unpublish the book before removing its last file.', 400, null, true)
+          throw new APIError(say(req, 'Unpublish the book before removing its last file.', 'Batalkan penerbitan buku sebelum menghapus file terakhirnya.'), 400, null, true)
         }
       },
     ],
   },
   fields: [
     {
-      name: 'book',
+      name: 'book', label: both('Book', 'Buku'),
       type: 'relationship',
       relationTo: 'books',
       required: true,
@@ -165,14 +165,14 @@ export const BookFiles: CollectionConfig = {
       access: { update: () => false }, // a file never moves to another book
     },
     {
-      name: 'format',
+      name: 'format', label: both('Format', 'Format'),
       type: 'select',
       options: [
         { label: 'PDF', value: 'pdf' },
         { label: 'EPUB', value: 'epub' },
       ],
       index: true,
-      admin: { readOnly: true, description: 'Detected automatically from the uploaded file.' },
+      admin: { readOnly: true },
     },
   ],
 }

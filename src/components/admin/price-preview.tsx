@@ -1,16 +1,18 @@
 'use client'
 
-import { useAllFormFields } from '@payloadcms/ui'
+import { useAllFormFields, useTranslation } from '@payloadcms/ui'
 
 import { CURRENCIES, formatAmount, isCurrency, type Currency } from '@/lib/currency'
 
-const LANGUAGE_OF: Record<Currency, string> = { IDR: 'Indonesian', USD: 'English' }
+import { adminText } from './i18n'
 
 /**
  * Shown under the price rows while editing a book: what customers will see, and which language versions of the
  * store can buy the book. Amounts are stored in rupiah and cents, which is easy to get wrong at a glance.
  */
 export function PricePreview() {
+  const { i18n } = useTranslation()
+  const t = adminText(i18n.language)
   const [fields] = useAllFormFields()
   const rows = new Map<string, { currency?: string; amount?: number }>()
   for (const [path, field] of Object.entries(fields)) {
@@ -26,14 +28,14 @@ export function PricePreview() {
 
   return (
     <div className="cs-preview" role="status" aria-live="polite">
-      <strong>What customers will see</strong>
+      <strong>{t.customersSee}</strong>
       <ul>
         {CURRENCIES.map((currency) => {
           const amount = priced.get(currency)
           return (
             <li key={currency}>
-              <span>{LANGUAGE_OF[currency]} store ({currency})</span>
-              {amount === undefined ? <em>not for sale here: add a {currency} price</em> : <b>{amount === 0 ? 'Free' : formatAmount(amount, currency)}</b>}
+              <span>{currency === 'IDR' ? t.idrStore : t.usdStore}</span>
+              {amount === undefined ? <em>{t.notForSale(currency)}</em> : <b>{amount === 0 ? t.free : formatAmount(amount, currency)}</b>}
             </li>
           )
         })}

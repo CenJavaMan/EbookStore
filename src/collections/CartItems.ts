@@ -3,6 +3,7 @@ import { APIError, type CollectionConfig } from 'payload'
 import { hasRole } from '../access/index.ts'
 import type { Role } from '../access/roles.ts'
 import { MAX_CART_ITEMS } from '../lib/cart/limits.ts'
+import { both } from '../fields/admin-cells.ts'
 
 /**
  * One row per (user, book) in a logged-in buyer's cart. Guests keep their cart in a
@@ -15,9 +16,9 @@ import { MAX_CART_ITEMS } from '../lib/cart/limits.ts'
  */
 export const CartItems: CollectionConfig = {
   slug: 'cart-items',
+  labels: { singular: both('Cart item', 'Isi keranjang'), plural: both('Carts', 'Keranjang') },
   admin: {
-    group: 'Sales',
-    description: 'Books customers have added to their carts but not bought yet. Visible to administrators only.',
+    group: both('Sales', 'Penjualan'),
     defaultColumns: ['user', 'book', 'createdAt'],
     // Carts are private. Only a superadmin has any reason to look at them.
     hidden: ({ user }) => !hasRole(user as { role?: Role | null } | undefined, 'superadmin'),
@@ -77,7 +78,7 @@ export const CartItems: CollectionConfig = {
     ],
   },
   fields: [
-    { name: 'user', type: 'relationship', relationTo: 'users', required: true, index: true },
-    { name: 'book', type: 'relationship', relationTo: 'books', required: true, index: true },
+    { name: 'user', label: both('Customer', 'Pelanggan'), type: 'relationship', relationTo: 'users', required: true, index: true },
+    { name: 'book', label: both('Book', 'Buku'), type: 'relationship', relationTo: 'books', required: true, index: true },
   ],
 }

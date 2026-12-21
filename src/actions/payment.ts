@@ -31,7 +31,6 @@ const OUTCOMES = {
   succeed: 'payment.succeeded',
   fail: 'payment.failed',
   expire: 'payment.expired',
-  refund: 'payment.refunded',
 } as const
 
 /**
@@ -76,5 +75,5 @@ export async function simulatePaymentAction(formData: FormData): Promise<void> {
   if (!response.ok) throw new Error(`The webhook answered ${response.status}.`)
 
   revalidatePath('/', 'layout')
-  redirect(outcome === 'refund' ? `/pay/simulator/${reference}` : `/orders/${order.orderNumber}?returned=1`)
+  redirect(`/orders/${order.orderNumber}?returned=1`)
 }

@@ -9,6 +9,9 @@ provider (the owner has not chosen one yet) is added by implementing one interfa
 nothing: opening `/orders/CS-…?returned=1&status=success` while unpaid shows "waiting for confirmation" and
 grants nothing.
 
+**Access is given when the payment succeeds, and that is final.** The store has no refunds: there is no refund
+status, event or button.
+
 ## Flow
 
 1. The buyer clicks **Pay now** on a pending order. The server creates a payment at the provider for the
@@ -16,7 +19,7 @@ grants nothing.
    Clicking again, or opening a second tab, returns the same payment: one order never has two live payments.
 2. The provider reports the outcome with `POST /webhooks/payments/<provider>`.
 3. The server verifies the signature, then in **one database transaction**, under a lock on the order:
-   records the event, updates the order and the payment, grants (or revokes) entitlements and removes the bought
+   records the event, updates the order and the payment, grants entitlements and removes the bought
    books from the cart. All of it happens or none of it.
 
 ## Webhook security
@@ -38,13 +41,12 @@ Answers: `200` once handled (including duplicates), `401` bad or missing signatu
 
 | Event | Pending order | Other states |
 | --- | --- | --- |
-| `payment.succeeded` | Order `paid`, entitlements granted, cart cleaned | Already paid or settled: ignored. Order expired or cancelled: **not reopened**, payment stored as `late`, error logged, owner must refund |
-| `payment.failed` | Order `failed` (final: the buyer starts a new order) | ignored |
+| `payment.succeeded` | Order `paid`, entitlements granted, cart cleaned | Already paid: ignored. Order expired, cancelled or failed: **paid all the same** and access granted (the money arrived), with a warning in the log |
+| `payment.failed` | Order `failed` (the buyer starts a new order) | ignored |
 | `payment.expired` | Order `expired` | ignored |
-| `payment.refunded` | (needs a received payment) order `refunded`, entitlements revoked | ignored |
 
-A deadline passed even if nobody opened the order since: a success reported **after** `expiresAt` is `late`.
-Cancelling an order closes its open payment. Buying a refunded book again reactivates the old entitlement row.
+Cancelling an order closes its open payment. A buyer who paid for an old order after buying the same book again is
+charged twice and still has one library entry; settle such a case with the buyer outside the system.
 
 ## Data
 
@@ -56,7 +58,7 @@ Both are closed to every API caller (staff can read them in the admin panel). Ne
 ## The simulator
 
 `/pay/simulator/<reference>` stands in for the provider's hosted page, with buttons for success, failure,
-expiry and (after success) a refund. The buttons do not touch the order: they send a **signed webhook** to
+and expiry. The buttons do not touch the order: they send a **signed webhook** to
 `/webhooks/payments/simulator`, exactly like a real gateway.
 
 It is available in development and on a deployment with `DEMO_MODE=true`. On a real production site (no

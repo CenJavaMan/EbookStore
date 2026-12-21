@@ -33,11 +33,12 @@ bypass access control on purpose. Hooks still apply to that code:
 
 ```
 pending  -> paid | expired | cancelled | failed
-paid     -> refunded
-expired, cancelled, failed, refunded: final
+expired, cancelled, failed -> paid   (only a payment that succeeds late)
+paid: final
 ```
 
-So a replayed webhook or a bug can never move an order backwards, and an expired order cannot be paid late.
+So a replayed webhook or a bug can never move an order backwards. A closed order only changes when the money for it
+arrives after all (see [payments.md](payments.md)).
 
 - Orders, order lines and entitlements cannot be deleted (revoke an entitlement instead).
 - An account that has orders, and a book that was ordered, cannot be deleted (unpublish the book instead).

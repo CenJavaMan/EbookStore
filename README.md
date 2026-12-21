@@ -21,7 +21,7 @@ entitlements cannot be written through the API. Details: [docs/orders.md](docs/o
 ## Dummy data for trying things out
 
 `npm run seed:demo` adds the demo books; `npm run seed:activity` then adds 38 dummy customers with carts, about
-130 orders in every state (paid, waiting, expired, cancelled, failed, refunded, paid too late), their payments and
+130 orders in every state (paid, waiting, expired, cancelled, failed), their payments and
 events, library entries and a few books in unusual states, spread over the last 90 days.
 `npm run seed:activity -- --remove` deletes only what it created. A database that is not on this machine is refused
 without `--allow-remote`.
@@ -29,14 +29,14 @@ without `--allow-remote`.
 ## Admin panel and sales dashboard
 
 Owners add a book on one screen (`/admin/add-book`), including large PDF and EPUB files uploaded straight to the
-bucket (see [docs/storage.md](docs/storage.md)). The admin panel is themed for Cookshelf (light and dark) and built around the owner's day: a home page with quick actions and "needs your attention", readable lists, and helpers on the book form. Details: [docs/admin.md](docs/admin.md).
+bucket (see [docs/storage.md](docs/storage.md)). The admin panel is themed for Cookshelf (light and dark) available in English and Indonesian, and built around the owner's day: a home page with quick actions and "needs your attention", readable lists, and helpers on the book form. Details: [docs/admin.md](docs/admin.md).
 
-Owners and administrators get a sales report in the admin panel (net revenue per currency, refunds, best sellers, periods) and a CSV export for the accountant. Details: [docs/reports.md](docs/reports.md).
+Owners and administrators get a sales report in the admin panel (revenue per currency, best sellers, periods) and a CSV export for the accountant. Details: [docs/reports.md](docs/reports.md).
 
 ## Library and reading
 
 Buyers get a library (`/library`) with in-browser readers for PDF and EPUB and download links. Access is checked on
-every request, so a refund takes effect at once. Details: [docs/library.md](docs/library.md).
+every request. Details: [docs/library.md](docs/library.md).
 
 ## Payments
 

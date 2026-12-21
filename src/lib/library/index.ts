@@ -69,7 +69,7 @@ export async function listLibrary(user: User): Promise<LibraryBook[]> {
   })
 }
 
-/** The user's ownership row for a book, only while it is active (never for a refunded or unknown book). */
+/** The user's ownership row for a book, only while it is active (never for a revoked or unknown book). */
 async function activeEntitlement(userId: number, bookId: number) {
   const payload = await getPayload({ config })
   const found = await payload.find({

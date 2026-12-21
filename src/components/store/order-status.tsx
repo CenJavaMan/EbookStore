@@ -8,7 +8,6 @@ const STYLES: Record<OrderStatus, string> = {
   expired: 'bg-muted text-muted-foreground',
   cancelled: 'bg-muted text-muted-foreground',
   failed: 'bg-destructive/10 text-destructive',
-  refunded: 'bg-secondary text-secondary-foreground',
 }
 
 export function OrderStatusBadge({ status, t }: { status: OrderStatus; t: Messages }) {

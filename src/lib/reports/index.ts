@@ -11,9 +11,8 @@ import { addDays, REPORT_TIME_ZONE, type Period } from './period'
  * Sales figures for the owner dashboard and the CSV export.
  *
  * Rules that keep the numbers honest:
- * - A sale is an order that was paid (status paid, or refunded later) and is counted on the day it was PAID.
+ * - A sale is a paid order, counted on the day it was PAID.
  * - Money is never mixed across currencies: IDR and USD are always reported side by side, never added up.
- * - Refunded orders are shown as gross, refunded and net; top books count only orders that are still paid.
  * - Amounts are in the currency's minor unit (rupiah, cents), exactly as stored.
  * Everything is computed in the database with parameterised SQL; nothing is paged through in JavaScript.
  */
@@ -27,17 +26,13 @@ const num = (value: unknown): number => Number(value ?? 0)
 export type CurrencyTotals = {
   currency: Currency
   orders: number
-  gross: number
-  refundedOrders: number
-  refunded: number
-  net: number
+  revenue: number
   units: number
   buyers: number
-  /** Net revenue divided by the orders that were not refunded. */
   averageOrder: number
 }
 
-export type SeriesPoint = { bucket: string; currency: Currency; gross: number; refunded: number; net: number; orders: number }
+export type SeriesPoint = { bucket: string; currency: Currency; revenue: number; orders: number }
 export type TopBook = { bookId: number; title: string; authors: string; units: number; revenue: Partial<Record<Currency, number>> }
 export type Funnel = { created: number; paid: number; byStatus: Record<string, number>; conversion: number | null }
 
@@ -88,7 +83,7 @@ export function bucketsBetween(fromDay: string, toDay: string, granularity: 'day
 
 export async function getSalesReport(payload: Payload, period: Period, now: Date = new Date()): Promise<SalesReport> {
   const range = paidRange(period)
-  const sold = sql`o.status in ('paid', 'refunded') and o.paid_at is not null and ${range}`
+  const sold = sql`o.status = 'paid' and o.paid_at is not null and ${range}`
 
   // For "all time" the first sale decides where the chart starts.
   let fromDay = period.fromDay
@@ -102,33 +97,24 @@ export async function getSalesReport(payload: Payload, period: Period, now: Date
   const [totalRows, unitRows, seriesRows, topRows, funnelRows, buyerRows, openRows] = await Promise.all([
     run(
       payload,
-      sql`select o.currency,
-            count(*)::int as orders,
-            coalesce(sum(o.total), 0) as gross,
-            (count(*) filter (where o.status = 'refunded'))::int as refunded_orders,
-            coalesce(sum(o.total) filter (where o.status = 'refunded'), 0) as refunded,
-            count(distinct o.user_id)::int as buyers
+      sql`select o.currency, count(*)::int as orders, coalesce(sum(o.total), 0) as revenue, count(distinct o.user_id)::int as buyers
           from orders o where ${sold} group by o.currency`,
     ),
     run(
       payload,
-      sql`select o.currency, (count(*) filter (where o.status = 'paid'))::int as units
-          from order_items i join orders o on o.id = i.order_id where ${sold} group by o.currency`,
+      sql`select o.currency, count(*)::int as units from order_items i join orders o on o.id = i.order_id where ${sold} group by o.currency`,
     ),
     run(
       payload,
       sql`select to_char(date_trunc(${granularity}, o.paid_at at time zone ${REPORT_TIME_ZONE}), 'YYYY-MM-DD') as bucket,
-            o.currency,
-            coalesce(sum(o.total), 0) as gross,
-            coalesce(sum(o.total) filter (where o.status = 'refunded'), 0) as refunded,
-            count(*)::int as orders
+            o.currency, coalesce(sum(o.total), 0) as revenue, count(*)::int as orders
           from orders o where ${sold} group by 1, 2 order by 1`,
     ),
     run(
       payload,
       sql`select i.book_id, max(i.title) as title, max(i.authors) as authors, o.currency, count(*)::int as units, coalesce(sum(i.unit_amount), 0) as revenue
           from order_items i join orders o on o.id = i.order_id
-          where o.status = 'paid' and o.paid_at is not null and ${range}
+          where ${sold}
           group by i.book_id, o.currency limit 2000`,
     ),
     run(payload, sql`select o.status, count(*)::int as count from orders o where ${createdRange(period, sql.raw('o.created_at'))} group by o.status`),
@@ -141,27 +127,21 @@ export async function getSalesReport(payload: Payload, period: Period, now: Date
     .filter((r) => isCurrency(r.currency))
     .map((r) => {
       const orders = num(r.orders)
-      const gross = num(r.gross)
-      const refunded = num(r.refunded)
-      const refundedOrders = num(r.refunded_orders)
-      const kept = orders - refundedOrders
+      const revenue = num(r.revenue)
       return {
         currency: r.currency as Currency,
         orders,
-        gross,
-        refundedOrders,
-        refunded,
-        net: gross - refunded,
+        revenue,
         units: units.get(r.currency as string) ?? 0,
         buyers: num(r.buyers),
-        averageOrder: kept > 0 ? Math.round((gross - refunded) / kept) : 0,
+        averageOrder: orders > 0 ? Math.round(revenue / orders) : 0,
       }
     })
     .sort((a, b) => CURRENCIES.indexOf(a.currency) - CURRENCIES.indexOf(b.currency))
 
   const series: SeriesPoint[] = seriesRows
     .filter((r) => isCurrency(r.currency))
-    .map((r) => ({ bucket: r.bucket as string, currency: r.currency as Currency, gross: num(r.gross), refunded: num(r.refunded), net: num(r.gross) - num(r.refunded), orders: num(r.orders) }))
+    .map((r) => ({ bucket: r.bucket as string, currency: r.currency as Currency, revenue: num(r.revenue), orders: num(r.orders) }))
 
   const books = new Map<number, TopBook>()
   for (const r of topRows) {
@@ -176,7 +156,7 @@ export async function getSalesReport(payload: Payload, period: Period, now: Date
 
   const byStatus = Object.fromEntries(funnelRows.map((r) => [String(r.status), num(r.count)]))
   const created = Object.values(byStatus).reduce((sum, n) => sum + n, 0)
-  const paid = (byStatus.paid ?? 0) + (byStatus.refunded ?? 0)
+  const paid = byStatus.paid ?? 0
 
   return {
     period,
@@ -195,7 +175,7 @@ export async function getSalesReport(payload: Payload, period: Period, now: Date
 export type SalesBreakdown = {
   /** New customer accounts per bucket, aligned with report.buckets. */
   newCustomers: number[]
-  /** Copies still sold per category (a book in two categories counts in both). */
+  /** Copies sold per category (a book in two categories counts in both). */
   categories: { name: string; units: number }[]
   /** Paid orders by weekday, Monday first, Jakarta time. */
   weekdays: number[]
@@ -207,7 +187,7 @@ export type SalesBreakdown = {
 export async function getSalesBreakdown(payload: Payload, report: SalesReport): Promise<SalesBreakdown> {
   const { period, granularity } = report
   const range = paidRange(period)
-  const sold = sql`o.status in ('paid', 'refunded') and o.paid_at is not null and ${range}`
+  const sold = sql`o.status = 'paid' and o.paid_at is not null and ${range}`
   const [customerRows, categoryRows, weekdayRows, hourRows] = await Promise.all([
     run(
       payload,
@@ -221,7 +201,7 @@ export async function getSalesBreakdown(payload: Payload, report: SalesReport): 
           join orders o on o.id = i.order_id
           join books_rels r on r.parent_id = i.book_id and r.path = 'categories'
           join categories c on c.id = r.categories_id
-          where o.status = 'paid' and o.paid_at is not null and ${range}
+          where ${sold}
           group by c.name order by units desc, c.name limit 10`,
     ),
     run(payload, sql`select extract(isodow from o.paid_at at time zone ${REPORT_TIME_ZONE})::int as day, count(*)::int as count from orders o where ${sold} group by 1`),
@@ -240,15 +220,15 @@ export async function getSalesBreakdown(payload: Payload, report: SalesReport): 
   }
 }
 
-export type SalesLine = { orderNumber: string; paidAt: string; status: string; currency: string; bookId: number; title: string; unitAmount: number }
+export type SalesLine = { orderNumber: string; paidAt: string; currency: string; bookId: number; title: string; unitAmount: number }
 export const MAX_EXPORT_LINES = 50_000
 
 /** One row per book sold, for accountants. Newest sale last. Capped so one request cannot exhaust memory. */
 export async function getSalesLines(payload: Payload, period: Period): Promise<{ lines: SalesLine[]; truncated: boolean }> {
-  const sold = sql`o.status in ('paid', 'refunded') and o.paid_at is not null and ${paidRange(period)}`
+  const sold = sql`o.status = 'paid' and o.paid_at is not null and ${paidRange(period)}`
   const rows = await run(
     payload,
-    sql`select o.order_number, o.paid_at, o.status, o.currency, i.book_id, i.title, i.unit_amount
+    sql`select o.order_number, o.paid_at, o.currency, i.book_id, i.title, i.unit_amount
         from order_items i join orders o on o.id = i.order_id
         where ${sold} order by o.paid_at, o.id, i.id limit ${MAX_EXPORT_LINES + 1}`,
   )
@@ -257,7 +237,6 @@ export async function getSalesLines(payload: Payload, period: Period): Promise<{
     lines: rows.slice(0, MAX_EXPORT_LINES).map((r) => ({
       orderNumber: String(r.order_number),
       paidAt: new Date(r.paid_at as string | Date).toISOString(),
-      status: String(r.status),
       currency: String(r.currency),
       bookId: num(r.book_id),
       title: String(r.title),

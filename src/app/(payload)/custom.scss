@@ -188,13 +188,14 @@ h2,
   gap: 0.9rem;
   scrollbar-width: thin;
 }
-/* The menu button sits over the top left corner, so the brand starts to its right. */
+/* The menu button sits over the top left corner (centred in the page gutter, 24px wide), so the brand starts 12px
+   to its right whatever the gutter is on this screen. */
 .cs-nav__brand {
   display: flex;
   align-items: center;
   gap: 0.6rem;
   min-height: var(--app-header-height);
-  padding-left: 2.6rem;
+  padding-left: calc(var(--gutter-h) / 2 + 12px);
   flex-shrink: 0;
 }
 .cs-nav__brand strong {
@@ -307,7 +308,6 @@ h2,
 }
 .cs-nav__badge--info { background: var(--theme-elevation-150); color: var(--theme-elevation-800); }
 .cs-nav__badge--warn { background: var(--theme-warning-150); color: var(--theme-warning-750); }
-.cs-nav__badge--bad { background: var(--theme-error-500); color: #fff; }
 .cs-nav__sr {
   position: absolute;
   width: 1px;
@@ -371,4 +371,129 @@ h2,
     cursor: pointer;
     z-index: 1;
   }
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Modals. Payload opens "create" and "choose" forms in drawers that slide in from the side; show them
+ * as a centered modal instead. The width is set inline by Payload's script, hence !important.
+ * ---------------------------------------------------------------------------------------------- */
+.drawer {
+  justify-content: center;
+  align-items: center;
+}
+.drawer__close {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #1d1510;
+}
+.drawer--is-open .drawer__close {
+  opacity: 0.55;
+}
+html[data-theme='dark'] .drawer--is-open .drawer__close {
+  background: #000;
+  opacity: 0.65;
+}
+.drawer__content {
+  width: min(72rem, calc(100vw - 3rem)) !important;
+  height: calc(100vh - 4rem);
+  border-radius: var(--style-radius-l);
+  border: 1px solid var(--theme-elevation-150);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.3);
+  transform: translateY(1.5rem);
+}
+.drawer--is-open .drawer__content {
+  transform: none;
+}
+/* A modal opened from a modal sits a little smaller on top of it. */
+.drawer--nested .drawer__content {
+  width: min(64rem, calc(100vw - 6rem)) !important;
+  height: calc(100vh - 8rem);
+}
+@media (max-width: 768px) {
+  .drawer__content,
+  .drawer--nested .drawer__content {
+    width: 100vw !important;
+    height: 100vh;
+    border-radius: 0;
+    border: 0;
+  }
+}
+
+/* A record that does not exist yet has no title: say what the modal is for instead of "[Untitled]". */
+.doc-drawer__header-text .render-title[title='[Untitled]'] {
+  font-size: 0;
+}
+.doc-drawer__header-text .render-title[title='[Untitled]']::before {
+  content: 'Add new';
+  font-size: 1.6rem;
+}
+/* The same in Indonesian, where Payload's placeholder title reads differently. */
+.doc-drawer__header-text .render-title[title='[Tanpa Judul]'] {
+  font-size: 0;
+}
+.doc-drawer__header-text .render-title[title='[Tanpa Judul]']::before {
+  content: 'Tambah baru';
+  font-size: 1.6rem;
+}
+
+/* EN / ID switch (sidebar and sign-in page). */
+.cs-lang {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--theme-elevation-150);
+  background: var(--theme-elevation-0);
+}
+/* In the sidebar footer (a column) it keeps its own width instead of stretching. */
+.cs-nav__footer .cs-lang {
+  align-self: flex-start;
+  margin: 0.35rem 0 0 0.5rem;
+}
+.cs-lang button {
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--theme-elevation-600);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.2rem 0.7rem;
+  cursor: pointer;
+}
+.cs-lang button.is-active {
+  background: var(--cs-primary);
+  color: var(--cs-on-primary);
+}
+.cs-lang button:focus-visible {
+  outline: var(--accessibility-outline);
+}
+div.cs-login-note {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+div.cs-login-note p {
+  margin: 0;
+}
+
+/* The home link at the top of every page: Payload reserves a 16px box, which cuts our 28px logo in half. */
+.step-nav .step-nav__home {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+.step-nav .step-nav__home svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Account page: Payload's divider lines are wider than a small screen and make the whole page scroll sideways. */
+.payload-settings::before,
+.payload-settings::after {
+  width: calc(100% + var(--gutter-h) * 2);
 }

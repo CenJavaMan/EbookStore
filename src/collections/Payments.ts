@@ -3,7 +3,7 @@ import { APIError, type CollectionConfig } from 'payload'
 import { isStaff } from '../access/index.ts'
 import { CURRENCIES } from '../lib/currency.ts'
 import { PAYMENT_STATUSES, PAYMENT_TRANSITIONS, type PaymentStatus } from '../lib/payments/constants.ts'
-import { cell, timestampField, titleCase } from '../fields/admin-cells.ts'
+import { both, cell, timestampField } from '../fields/admin-cells.ts'
 
 const isStatus = (value: unknown): value is PaymentStatus => typeof value === 'string' && (PAYMENT_STATUSES as readonly string[]).includes(value)
 
@@ -14,11 +14,11 @@ const isStatus = (value: unknown): value is PaymentStatus => typeof value === 's
  */
 export const Payments: CollectionConfig = {
   slug: 'payments',
+  labels: { singular: both('Payment', 'Pembayaran'), plural: both('Payments', 'Pembayaran') },
   admin: {
-    group: 'Sales',
+    group: both('Sales', 'Penjualan'),
     useAsTitle: 'reference',
     defaultColumns: ['reference', 'order', 'status', 'amount', 'createdAt'],
-    description: 'Status "late" means money arrived after the order was closed. Refund it at the provider.',
   },
   indexes: [{ fields: ['provider', 'reference'], unique: true }],
   access: {
@@ -55,20 +55,20 @@ export const Payments: CollectionConfig = {
     ],
   },
   fields: [
-    { name: 'order', type: 'relationship', relationTo: 'orders', required: true, index: true },
-    { name: 'provider', type: 'text', required: true },
-    { name: 'reference', type: 'text', required: true, admin: { description: 'The provider\'s id for this payment.' } },
-    { name: 'redirectUrl', type: 'text', admin: { description: 'Where the buyer pays. Kept so a second click opens the same payment.' } },
-    { name: 'amount', type: 'number', required: true, min: 0, admin: { components: { Cell: cell('MoneyCell') } } },
-    timestampField('createdAt', 'Created'),
-    { name: 'currency', type: 'select', required: true, options: CURRENCIES.map((value) => ({ label: value, value })) },
+    { name: 'order', label: both('Order', 'Pesanan'), type: 'relationship', relationTo: 'orders', required: true, index: true },
+    { name: 'provider', label: both('Provider', 'Penyedia'), type: 'text', required: true },
+    { name: 'reference', label: both('Reference', 'Referensi'), type: 'text', required: true },
+    { name: 'redirectUrl', label: both('Payment page', 'Halaman bayar'), type: 'text' },
+    { name: 'amount', label: both('Amount', 'Jumlah'), type: 'number', required: true, min: 0, admin: { components: { Cell: cell('MoneyCell') } } },
+    timestampField('createdAt', both('Created', 'Dibuat')),
+    { name: 'currency', label: both('Currency', 'Mata uang'), type: 'select', required: true, options: CURRENCIES.map((value) => ({ label: value, value })) },
     {
-      name: 'status',
+      name: 'status', label: both('Status', 'Status'),
       type: 'select',
       required: true,
       defaultValue: 'pending',
       index: true,
-      options: PAYMENT_STATUSES.map((value) => ({ label: titleCase(value), value })),
+      options: PAYMENT_STATUSES.map((value) => ({ label: { pending: both('Waiting', 'Menunggu'), succeeded: both('Succeeded', 'Berhasil'), failed: both('Failed', 'Gagal'), expired: both('Expired', 'Kedaluwarsa') }[value], value })),
       admin: { components: { Cell: cell('StatusCell') } },
     },
   ],

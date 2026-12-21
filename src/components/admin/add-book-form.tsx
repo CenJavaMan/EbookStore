@@ -1,11 +1,13 @@
 'use client'
 
+import { useTranslation } from '@payloadcms/ui'
 import Link from 'next/link'
 import React, { useEffect, useRef, useState } from 'react'
 
 import { formatAmount } from '@/lib/currency'
 
 import { ApiError, send, THROUGH_SERVER_LIMIT, uploadDocument } from './add-book-upload'
+import { adminText, type AdminText } from './i18n'
 
 /**
  * Everything needed to put a new book on sale, on one screen: details, prices typed the normal way, cover, PDF,
@@ -21,11 +23,14 @@ type Kind = 'cover' | 'pdf' | 'epub'
 type Step = 'book' | Kind | 'publish'
 type StepState = { status: 'working' | 'done' | 'failed'; progress?: number }
 
-const KINDS: Record<Kind, { label: string; accept: string; types: Record<string, string>; max: number; hint: string }> = {
-  cover: { label: 'Cover image', accept: '.jpg,.jpeg,.png,.webp', types: { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }, max: MAX_COVER, hint: 'JPG, PNG or WebP, up to 5 MB. Portrait 2:3 looks best.' },
-  pdf: { label: 'PDF file', accept: '.pdf', types: { pdf: 'application/pdf' }, max: MAX_BOOK_FILE, hint: 'Up to 200 MB.' },
-  epub: { label: 'EPUB file', accept: '.epub', types: { epub: 'application/epub+zip' }, max: MAX_BOOK_FILE, hint: 'Up to 200 MB. Reads best on phones.' },
+const KINDS: Record<Kind, { accept: string; types: Record<string, string>; max: number }> = {
+  cover: { accept: '.jpg,.jpeg,.png,.webp', types: { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }, max: MAX_COVER },
+  pdf: { accept: '.pdf', types: { pdf: 'application/pdf' }, max: MAX_BOOK_FILE },
+  epub: { accept: '.epub', types: { epub: 'application/epub+zip' }, max: MAX_BOOK_FILE },
 }
+
+const textOf = (kind: Kind, t: AdminText) =>
+  kind === 'cover' ? { label: t.coverImage, hint: t.coverHint } : kind === 'pdf' ? { label: t.pdfFile, hint: t.pdfHint } : { label: t.epubFile, hint: t.epubHint }
 
 // Windows often reports no type for .epub, so the type is taken from the file extension.
 const mimeOf = (kind: Kind, file: File): string | undefined => KINDS[kind].types[file.name.split('.').pop()?.toLowerCase() ?? '']
@@ -49,9 +54,9 @@ function Preview({ file }: { file: File }) {
   return <img ref={image} alt="" className="cs-drop__preview" />
 }
 
-function FileBox({ kind, file, onPick, state, error }: { kind: Kind; file: File | null; onPick: (file: File | null) => void; state?: StepState; error?: string }) {
+function FileBox({ t, kind, file, onPick, state, error }: { t: AdminText; kind: Kind; file: File | null; onPick: (file: File | null) => void; state?: StepState; error?: string }) {
   const [over, setOver] = useState(false)
-  const info = KINDS[kind]
+  const info = { ...KINDS[kind], ...textOf(kind, t) }
   const percent = state ? Math.round((state.status === 'done' ? 1 : (state.progress ?? 0)) * 100) : 0
   return (
     <div className="cs-field">
@@ -71,13 +76,13 @@ function FileBox({ kind, file, onPick, state, error }: { kind: Kind; file: File 
       >
         {kind === 'cover' && file && <Preview file={file} />}
         <span className="cs-drop__text">
-          <strong>{file ? file.name : 'Drop a file here or click to choose'}</strong>
-          <span className="cs-muted">{file ? `${megabytes(file.size)} · click to replace` : info.hint}</span>
+          <strong>{file ? file.name : t.dropHere}</strong>
+          <span className="cs-muted">{file ? `${megabytes(file.size)} · ${t.replace}` : info.hint}</span>
         </span>
         <input type="file" accept={info.accept} aria-label={info.label} onChange={(event) => onPick(event.target.files?.[0] ?? null)} />
       </label>
       {state && (
-        <div className="cs-progress" role="progressbar" aria-label={`Uploading ${info.label}`} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
+        <div className="cs-progress" role="progressbar" aria-label={t.uploading(info.label)} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
           <span className={state.status === 'failed' ? 'is-failed' : ''} style={{ width: `${percent}%` }} />
         </div>
       )}
@@ -86,7 +91,9 @@ function FileBox({ kind, file, onPick, state, error }: { kind: Kind; file: File 
   )
 }
 
-export function AddBookForm({ categories, direct }: { categories: { id: number; name: string }[]; direct: boolean }) {
+export function AddBookForm({ categories, direct, onSaved }: { categories: { id: number; name: string }[]; direct: boolean; onSaved?: () => void }) {
+  const { i18n } = useTranslation()
+  const t = adminText(i18n.language)
   const [title, setTitle] = useState('')
   const [authors, setAuthors] = useState('')
   const [description, setDescription] = useState('')
@@ -121,11 +128,11 @@ export function AddBookForm({ categories, direct }: { categories: { id: number; 
     const problem = !file
       ? ''
       : !mimeOf(kind, file)
-        ? `"${file.name}" is not a ${KINDS[kind].accept.replaceAll(',', ', ')} file.`
+        ? t.wrongType(file.name, KINDS[kind].accept.replaceAll(',', ', '))
         : file.size > KINDS[kind].max
-          ? `"${file.name}" is ${megabytes(file.size)}; the limit is ${megabytes(KINDS[kind].max)}.`
+          ? t.tooBig(file.name, megabytes(file.size), megabytes(KINDS[kind].max))
           : file.size > THROUGH_SERVER_LIMIT && !direct
-            ? 'Files over 4 MB need direct uploads, which are not switched on for this site (see docs/storage.md).'
+            ? t.directOff
             : ''
     setErrors((current) => ({ ...current, [kind]: problem }))
     if (!problem) setFiles((current) => ({ ...current, [kind]: file }))
@@ -133,16 +140,16 @@ export function AddBookForm({ categories, direct }: { categories: { id: number; 
 
   function validate(): Record<string, string> {
     const found: Record<string, string> = {}
-    if (!title.trim()) found.title = 'Enter the title.'
-    if (!authors.split(',').some((a) => a.trim())) found.authors = 'Enter at least one author.'
-    if (!description.trim()) found.description = 'Enter a short description.'
-    if (idr.trim() && idrAmount === null) found.idr = 'Whole rupiah only, for example 129000.'
-    if (usd.trim() && usdCents === null) found.usd = 'For example 10.99.'
-    if (!idr.trim() && !usd.trim()) found.idr = 'Set at least one price.'
-    if (!/^[a-z]{2}$/.test(language)) found.language = 'Two letters, for example en or id.'
-    if (pageCount && !/^[1-9]\d{0,4}$/.test(pageCount)) found.pageCount = 'A whole number of pages.'
-    if (publish && !files.cover) found.cover = 'A cover is needed to publish.'
-    if (publish && !files.pdf && !files.epub) found.pdf = 'Add a PDF or an EPUB to publish.'
+    if (!title.trim()) found.title = t.needTitle
+    if (!authors.split(',').some((a) => a.trim())) found.authors = t.needAuthor
+    if (!description.trim()) found.description = t.needDescription
+    if (idr.trim() && idrAmount === null) found.idr = t.wholeRupiah
+    if (usd.trim() && usdCents === null) found.usd = t.dollarFormat
+    if (!idr.trim() && !usd.trim()) found.idr = t.needPrice
+    if (!/^[a-z]{2}$/.test(language)) found.language = t.languageFormat
+    if (pageCount && !/^[1-9]\d{0,4}$/.test(pageCount)) found.pageCount = t.pagesFormat
+    if (publish && !files.cover) found.cover = t.needCover
+    if (publish && !files.pdf && !files.epub) found.pdf = t.needFile
     return found
   }
 
@@ -153,7 +160,7 @@ export function AddBookForm({ categories, direct }: { categories: { id: number; 
     setFailure('')
     const found = validate()
     setErrors(found)
-    if (Object.keys(found).length) return setFailure('Please check the highlighted fields.')
+    if (Object.keys(found).length) return setFailure(t.checkFields)
 
     setBusy(true)
     let current: Step = 'book'
@@ -173,9 +180,9 @@ export function AddBookForm({ categories, direct }: { categories: { id: number; 
       mark('book', { status: 'working' })
       let slug = ''
       if (saved.current.bookId) {
-        slug = (await send<{ doc: { slug: string } }>(`/api/books/${saved.current.bookId}?depth=0`, 'PATCH', data)).doc.slug
+        slug = (await send<{ doc: { slug: string } }>(t, `/api/books/${saved.current.bookId}?depth=0`, 'PATCH', data)).doc.slug
       } else {
-        const created = await send<{ doc: { id: number; slug: string } }>('/api/books?depth=0', 'POST', { ...data, status: 'draft' })
+        const created = await send<{ doc: { id: number; slug: string } }>(t, '/api/books?depth=0', 'POST', { ...data, status: 'draft' })
         saved.current.bookId = created.doc.id
         slug = created.doc.slug
       }
@@ -191,19 +198,20 @@ export function AddBookForm({ categories, direct }: { categories: { id: number; 
         const previous = saved.current.documents[kind]
         if (previous && kind !== 'cover') {
           const response = await fetch(`/api/book-files/${previous}`, { method: 'DELETE', credentials: 'include' })
-          if (!response.ok) throw new ApiError('Could not remove the file uploaded earlier.')
+          if (!response.ok) throw new ApiError(t.removeFailed)
           delete saved.current.documents[kind]
         }
         const documentId = await uploadDocument({
+          t,
           collection: kind === 'cover' ? 'covers' : 'book-files',
           file,
           mimeType: mimeOf(kind, file) as string,
-          data: kind === 'cover' ? { alt: `Cover of ${data.title}`.slice(0, 200) } : { book: bookId },
+          data: kind === 'cover' ? { alt: t.coverAlt(data.title).slice(0, 200) } : { book: bookId },
           direct,
           onProgress: (progress) => mark(kind, { status: 'working', progress }),
         })
         saved.current.documents[kind] = documentId
-        if (kind === 'cover') await send(`/api/books/${bookId}?depth=0`, 'PATCH', { cover: documentId })
+        if (kind === 'cover') await send(t, `/api/books/${bookId}?depth=0`, 'PATCH', { cover: documentId })
         saved.current.uploaded[kind] = file
         mark(kind, { status: 'done' })
       }
@@ -211,19 +219,20 @@ export function AddBookForm({ categories, direct }: { categories: { id: number; 
       if (publish) {
         current = 'publish'
         mark('publish', { status: 'working' })
-        await send(`/api/books/${bookId}?depth=0`, 'PATCH', { status: 'published' })
+        await send(t, `/api/books/${bookId}?depth=0`, 'PATCH', { status: 'published' })
         mark('publish', { status: 'done' })
       }
       setDone({ id: bookId, slug, published: publish })
+      onSaved?.()
     } catch (error) {
       mark(current, { status: 'failed', progress: 1 })
-      const raw = error instanceof Error ? error.message : 'Something went wrong.'
+      const raw = error instanceof Error ? error.message : t.wentWrong
       // The server checks what is inside the file, not its name.
       const reason =
-        (current === 'pdf' || current === 'epub') && /not allowed|invalid pdf|only pdf/i.test(raw)
-          ? `The ${KINDS[current].label} is not a real ${current.toUpperCase()}. Choose another file.`
+        (current === 'pdf' || current === 'epub') && /not allowed|invalid|only pdf|tidak valid|diizinkan/i.test(raw)
+          ? t.notReal(textOf(current, t).label, current.toUpperCase())
           : raw
-      setFailure(saved.current.bookId ? `${reason} The book is saved as a draft; fix the problem and press the button again to continue.` : reason)
+      setFailure(saved.current.bookId ? `${reason} ${t.keptDraft}` : reason)
     } finally {
       setBusy(false)
     }
@@ -232,21 +241,21 @@ export function AddBookForm({ categories, direct }: { categories: { id: number; 
   if (done) {
     return (
       <div className="cs-done" role="status">
-        <h2>{done.published ? 'The book is on sale' : 'Saved as a draft'}</h2>
-        <p className="cs-muted">{done.published ? 'It can take a moment before the shop list shows it.' : 'Open it to publish when you are ready.'}</p>
+        <h2>{done.published ? t.onSale : t.savedDraft}</h2>
+        <p className="cs-muted">{done.published ? t.onSaleHint : t.draftHint}</p>
         <div className="cs-done__links">
           {done.published && (
             <a className="cs-button" href={`/books/${done.slug}`} target="_blank" rel="noopener">
-              See it in the store
+              {t.seeInStore}
             </a>
           )}
           <Link className="cs-secondary" href={`/admin/collections/books/${done.id}`}>
-            Open the book
+            {t.openBook}
           </Link>
           {/* A full reload on purpose: it empties the form. */}
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
           <a className="cs-secondary" href="/admin/add-book">
-            Add another book
+            {t.addAnother}
           </a>
         </div>
       </div>
@@ -266,19 +275,19 @@ export function AddBookForm({ categories, direct }: { categories: { id: number; 
     </label>
   )
   const working = (Object.keys(steps) as Step[]).find((step) => steps[step]?.status === 'working')
-  const doing: Record<Step, string> = { book: 'Saving the book…', cover: 'Uploading the cover…', pdf: 'Uploading the PDF…', epub: 'Uploading the EPUB…', publish: 'Publishing…' }
+  const doing: Record<Step, string> = { book: t.savingBook, cover: t.uploadingCover, pdf: t.uploadingPdf, epub: t.uploadingEpub, publish: t.publishing }
 
   return (
     <form className="cs-form" onSubmit={submit} noValidate>
       <fieldset className="cs-form__column" disabled={busy}>
         <section className="cs-panel">
-          <h2>About the book</h2>
-          {field('title', 'Title', <input value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />)}
-          {field('authors', 'Authors', <input value={authors} maxLength={600} onChange={(e) => setAuthors(e.target.value)} />, 'Separate several authors with commas.')}
-          {field('description', 'Description', <textarea value={description} maxLength={5000} rows={5} onChange={(e) => setDescription(e.target.value)} />)}
+          <h2>{t.aboutBook}</h2>
+          {field('title', t.title, <input value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />)}
+          {field('authors', t.authors, <input value={authors} maxLength={600} onChange={(e) => setAuthors(e.target.value)} />, t.authorsHint)}
+          {field('description', t.description, <textarea value={description} maxLength={5000} rows={5} onChange={(e) => setDescription(e.target.value)} />)}
           {categories.length > 0 && (
             <div className="cs-field">
-              <span className="cs-field__label">Categories</span>
+              <span className="cs-field__label">{t.categoriesLabel}</span>
               <div className="cs-chips">
                 {categories.map((category) => (
                   <label key={category.id} className={`cs-chip${picked.includes(category.id) ? ' is-on' : ''}`}>
@@ -292,19 +301,19 @@ export function AddBookForm({ categories, direct }: { categories: { id: number; 
         </section>
 
         <section className="cs-panel">
-          <h2>Price</h2>
+          <h2>{t.price}</h2>
           <div className="cs-two">
-            {field('idr', 'Rupiah (Indonesian store)', <input inputMode="numeric" placeholder="129000" value={idr} onChange={(e) => setIdr(e.target.value)} />, idrAmount !== null ? `Customers see ${formatAmount(idrAmount, 'IDR')}` : 'Leave empty to not sell in rupiah.')}
-            {field('usd', 'US dollars (English store)', <input inputMode="decimal" placeholder="9.99" value={usd} onChange={(e) => setUsd(e.target.value)} />, usdCents !== null ? `Customers see ${formatAmount(usdCents, 'USD')}` : 'Leave empty to not sell in dollars.')}
+            {field('idr', t.rupiahField, <input inputMode="numeric" placeholder="129000" value={idr} onChange={(e) => setIdr(e.target.value)} />, idrAmount !== null ? t.seePrice(formatAmount(idrAmount, 'IDR')) : t.noRupiah)}
+            {field('usd', t.dollarField, <input inputMode="decimal" placeholder="9.99" value={usd} onChange={(e) => setUsd(e.target.value)} />, usdCents !== null ? t.seePrice(formatAmount(usdCents, 'USD')) : t.noDollar)}
           </div>
         </section>
 
         <details className="cs-panel">
-          <summary>More details (optional)</summary>
+          <summary>{t.moreDetails}</summary>
           <div className="cs-two">
-            {field('language', 'Language', <input value={language} maxLength={2} onChange={(e) => setLanguage(e.target.value.toLowerCase())} />)}
-            {field('pageCount', 'Pages', <input inputMode="numeric" value={pageCount} onChange={(e) => setPageCount(e.target.value)} />)}
-            {field('publisher', 'Publisher', <input value={publisher} maxLength={120} onChange={(e) => setPublisher(e.target.value)} />)}
+            {field('language', t.languageField, <input value={language} maxLength={2} onChange={(e) => setLanguage(e.target.value.toLowerCase())} />)}
+            {field('pageCount', t.pages, <input inputMode="numeric" value={pageCount} onChange={(e) => setPageCount(e.target.value)} />)}
+            {field('publisher', t.publisher, <input value={publisher} maxLength={120} onChange={(e) => setPublisher(e.target.value)} />)}
             {field('isbn', 'ISBN', <input value={isbn} maxLength={20} onChange={(e) => setIsbn(e.target.value)} />)}
           </div>
         </details>
@@ -312,9 +321,9 @@ export function AddBookForm({ categories, direct }: { categories: { id: number; 
 
       <fieldset className="cs-form__column" disabled={busy}>
         <section className="cs-panel">
-          <h2>Files</h2>
+          <h2>{t.files}</h2>
           {(['cover', 'pdf', 'epub'] as const).map((kind) => (
-            <FileBox key={kind} kind={kind} file={files[kind]} onPick={(file) => pick(kind, file)} state={steps[kind]} error={errors[kind]} />
+            <FileBox key={kind} t={t} kind={kind} file={files[kind]} onPick={(file) => pick(kind, file)} state={steps[kind]} error={errors[kind]} />
           ))}
         </section>
 
@@ -322,8 +331,7 @@ export function AddBookForm({ categories, direct }: { categories: { id: number; 
           <label className="cs-check-line">
             <input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)} />
             <span>
-              <strong>Put it on sale now</strong>
-              <span className="cs-muted">Untick to keep it as a draft.</span>
+              <strong>{t.sellNow}</strong>
             </span>
           </label>
           {failure && (
@@ -332,7 +340,7 @@ export function AddBookForm({ categories, direct }: { categories: { id: number; 
             </p>
           )}
           <button type="submit" className="cs-button cs-button--wide">
-            {busy ? (working ? doing[working] : 'Working…') : publish ? 'Add and publish' : 'Save as draft'}
+            {busy ? (working ? doing[working] : t.working) : publish ? t.addAndPublish : t.saveDraft}
           </button>
         </section>
       </fieldset>

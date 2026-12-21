@@ -233,10 +233,7 @@ async function grant(buyer, order, items, at) {
   for (const item of items) {
     const known = buyer.owned.get(item.book.id)
     let id = known
-    if (known) {
-      // Bought again after a refund: the same library entry comes back to life.
-      await payload.update({ collection: 'entitlements', id: known, data: { status: 'active', order: order.id, grantedAt: iso(at), revokedAt: null }, ...quiet() })
-    } else {
+    if (!known) {
       id = (await payload.create({ collection: 'entitlements', data: { user: buyer.id, book: item.book.id, order: order.id, status: 'active', grantedAt: iso(at) }, ...quiet() })).id
       buyer.owned.set(item.book.id, id)
       counts.entitlements++
@@ -246,11 +243,11 @@ async function grant(buyer, order, items, at) {
 }
 
 /** Creates one order in the given final state, with everything that state implies. Returns false if it could not. */
-async function makeOrder(buyer, scenario, createdAt, { books: wanted, rebuy } = {}) {
+async function makeOrder(buyer, scenario, createdAt) {
   const currency = buyer.currency
-  const sellable = books.filter((b) => priceOf(b, currency) !== undefined && (rebuy || !buyer.owned.has(b.id)))
-  const chosen = wanted ?? []
-  const size = wanted ? wanted.length : [1, 1, 1, 2, 2, 3][between(0, 5)]
+  const sellable = books.filter((b) => priceOf(b, currency) !== undefined && !buyer.owned.has(b.id))
+  const chosen = []
+  const size = [1, 1, 1, 2, 2, 3][between(0, 5)]
   while (chosen.length < size && sellable.length > chosen.length) {
     const book = pick(sellable)
     if (!chosen.includes(book)) chosen.push(book)
@@ -271,23 +268,13 @@ async function makeOrder(buyer, scenario, createdAt, { books: wanted, rebuy } = 
 
   const payAt = createdAt + between(2, 90) * 60_000
   let paidAt = null
-  if (scenario === 'paid' || scenario === 'refunded') {
+  if (scenario === 'paid') {
     const payment = await createPayment(order, createdAt + 60_000)
     await setPayment(payment, 'succeeded')
     await setOrder(order, 'paid')
     paidAt = Math.min(payAt, now - 60_000)
     await grant(buyer, order, items, paidAt)
     await event(order, payment, 'payment.succeeded', 'applied: Order paid and access granted.', paidAt)
-    if (scenario === 'refunded') {
-      const refundAt = Math.min(paidAt + between(1, 4) * DAY, now - 30_000)
-      await setPayment(payment, 'refunded')
-      await setOrder(order, 'refunded')
-      for (const item of items) {
-        const id = buyer.owned.get(item.book.id)
-        await payload.update({ collection: 'entitlements', id, data: { status: 'revoked', revokedAt: iso(refundAt) }, ...quiet() })
-      }
-      await event(order, payment, 'payment.refunded', 'applied: Payment refunded and access revoked.', refundAt)
-    }
   } else if (scenario === 'failed') {
     const payment = await createPayment(order, createdAt + 60_000)
     await setPayment(payment, 'failed')
@@ -303,21 +290,13 @@ async function makeOrder(buyer, scenario, createdAt, { books: wanted, rebuy } = 
   } else if (scenario === 'cancelled') {
     if (random() < 0.5) await setPayment(await createPayment(order, createdAt + 60_000), 'expired')
     await setOrder(order, 'cancelled')
-  } else if (scenario === 'late-cancelled' || scenario === 'late-expired') {
-    // Money arrived after the order was closed: nothing is unlocked, the owner has to refund it.
-    const closed = scenario === 'late-cancelled' ? 'cancelled' : 'expired'
-    const payment = await createPayment(order, createdAt + 60_000)
-    await setPayment(payment, 'expired')
-    await setOrder(order, closed)
-    await setPayment(payment, 'late')
-    await event(order, payment, 'payment.succeeded', `applied: Needs review: payment received for a ${closed} order. No access granted.`, Math.min(createdAt + TTL + between(1, 10) * HOUR, now - 60_000))
   } else if (scenario === 'open-paying') {
     await createPayment(order, createdAt + 60_000)
   }
 
   await run(sql`update orders set created_at = ${iso(createdAt)}::timestamptz, updated_at = ${iso(paidAt ?? createdAt)}::timestamptz, paid_at = ${paidAt ? iso(paidAt) : null}::timestamptz where id = ${order.id}`)
   counts.orders++
-  const status = scenario.startsWith('late') ? `${scenario.slice(5)} (paid late)` : scenario.startsWith('open') ? 'pending' : scenario
+  const status = scenario.startsWith('open') ? 'pending' : scenario
   counts.status[status] = (counts.status[status] ?? 0) + 1
   return true
 }
@@ -346,19 +325,10 @@ for (let i = 0; i < 4; i++) {
   const buyer = pick(shoppers)
   await makeOrder(buyer, 'paid', Math.max(buyer.joined + HOUR, now - between(20, 300) * 60_000))
 }
-for (const [scenario, amount, minDays, maxDays] of [['refunded', 8, 3, 60], ['failed', 9, 1, 60], ['expired', 12, 2, 60], ['cancelled', 9, 1, 60], ['late-cancelled', 2, 2, 20], ['late-expired', 2, 2, 20]]) {
+for (const [scenario, amount, minDays, maxDays] of [['failed', 9, 1, 60], ['expired', 12, 2, 60], ['cancelled', 9, 1, 60]]) {
   for (let i = 0; i < amount; i++) {
     const buyer = pick(shoppers)
     await makeOrder(buyer, scenario, when(buyer, minDays, maxDays))
-  }
-}
-// Refunded, then bought again: the library entry is reactivated.
-{
-  const buyer = shoppers[20]
-  const book = books.find((b) => priceOf(b, buyer.currency) !== undefined && !buyer.owned.has(b.id))
-  if (book) {
-    await makeOrder(buyer, 'refunded', when(buyer, 12, 20), { books: [book] })
-    await makeOrder(buyer, 'paid', when(buyer, 2, 5), { books: [book], rebuy: true })
   }
 }
 // Waiting for payment right now (created within the last 20 hours, so not expired).

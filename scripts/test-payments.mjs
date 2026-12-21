@@ -100,7 +100,7 @@ check('a wrong signature is refused (401)', wrongSecret.status === 401)
 const stale = await send(probePay, 'payment.succeeded', { timestamp: Math.floor(Date.now() / 1000) - 3600 })
 check('a signature older than five minutes is refused, so captured requests cannot be replayed later', stale.status === 401)
 const goodBody = JSON.stringify({ id: 'evt_tamper', type: 'payment.succeeded', reference: probePay.reference, amount: Number(probePay.amount), currency: probePay.currency, occurredAt: new Date().toISOString() })
-const tampered = await fetch(`${BASE}/webhooks/payments/simulator`, { method: 'POST', headers: { [SIGNATURE_HEADER]: signBody(SECRET, goodBody) }, body: goodBody.replace('succeeded', 'refunded') })
+const tampered = await fetch(`${BASE}/webhooks/payments/simulator`, { method: 'POST', headers: { [SIGNATURE_HEADER]: signBody(SECRET, goodBody) }, body: goodBody.replace('succeeded', 'failed') })
 check('changing the body after signing is detected (401)', tampered.status === 401)
 check('the order is still pending after all of that', (await orderOf(probe.number)).status === 'pending')
 check('malformed JSON with a valid signature is a 400', (await send(probePay, 'x', { raw: '{nope' })).status === 400)
@@ -159,10 +159,12 @@ const dl = await api(`/api/book-files/${fileOfA}/download`, { token: buyer.token
 check('the buyer can now get a signed download URL', dl.ok && dl.json.url.includes('X-Amz-Signature'), String(dl.status))
 const fileOfD = (await api(`/api/book-files?where[book][equals]=${D.id}`, { token: ownerToken })).json.docs[0].id
 check('but not for a book they did not buy', (await api(`/api/book-files/${fileOfD}/download`, { token: buyer.token })).status === 404)
-check('the simulator page is no longer payable but offers a refund', await (async () => {
+check('the simulator page is no longer payable', await (async () => {
   const p = await guestSim.get(`/pay/simulator/${pay1.reference}`)
-  return p.html.includes('succeeded') && !p.html.includes('Pay (simulate success)') && p.html.includes('Simulate a refund')
+  return p.html.includes('succeeded') && !p.html.includes('Pay (simulate success)')
 })())
+check('there is no refund event any more (400)', (await send(pay1, 'payment.refunded')).status === 400)
+check('a paid order stays paid when "failed" or "expired" arrives later', (await send(pay1, 'payment.failed')).json?.status === 'ignored' && (await send(pay1, 'payment.expired')).json?.status === 'ignored' && (await orderOf(buyer.number)).status === 'paid')
 
 // --- idempotency ------------------------------------------------------------------------------
 console.log('\nReplays and parallel delivery')
@@ -185,8 +187,6 @@ check('still one entitlement', (await entitlementsOf(dup.id)).length === 1)
 
 console.log('\nConflicting events arriving together')
 let consistent = true
-let sawPaid = 0
-let sawExpired = 0
 for (let i = 0; i < 4; i++) {
   const race = await pendingOrder(`race${i}`, [D])
   const { payment: racePay } = await startPayment(race)
@@ -194,11 +194,9 @@ for (let i = 0; i < 4; i++) {
   const status = (await orderOf(race.number)).status
   const ent = (await entitlementsOf(race.id)).length
   const payStatus = (await sql('select status from payments where id = $1', [racePay.id]))[0].status
-  if (status === 'paid') sawPaid++
-  if (status === 'expired') sawExpired++
-  if (!((status === 'paid' && ent === 1 && payStatus === 'succeeded') || (status === 'expired' && ent === 0 && (payStatus === 'expired' || payStatus === 'late')))) consistent = false
+  if (!(status === 'paid' && ent === 1 && payStatus === 'succeeded')) consistent = false
 }
-check('"succeeded" and "expired" racing never leave a half-applied state (paid <=> unlocked)', consistent, `paid=${sawPaid} expired=${sawExpired}`)
+check('"succeeded" and "expired" racing always end paid and unlocked, whichever lands first', consistent)
 
 // --- never trusting the payload ----------------------------------------------------------------
 console.log('\nAmounts and states are checked')
@@ -215,15 +213,15 @@ const { payment: failPay } = await startPayment(failed)
 await send(failPay, 'payment.failed')
 check('a failed payment fails the order', (await orderOf(failed.number)).status === 'failed')
 const afterFail = await send(failPay, 'payment.succeeded')
-check('a "succeeded" event after a failure does not unlock anything', (await orderOf(failed.number)).status === 'failed' && (await entitlementsOf(failed.id)).length === 0, JSON.stringify(afterFail.json))
+check('a "succeeded" event after a failure means the money arrived: paid and unlocked', (await orderOf(failed.number)).status === 'paid' && (await entitlementsOf(failed.id)).length === 1, JSON.stringify(afterFail.json))
 
-console.log('\nLate and cancelled payments')
+console.log('\nMoney that arrives after the order closed')
 const late = await pendingOrder('late', [C])
 const { payment: latePay } = await startPayment(late)
 await sql("update orders set expires_at = now() - interval '1 minute' where id = $1", [late.order.id])
 const lateEvt = await send(latePay, 'payment.succeeded')
-check('money that arrives after the deadline does not reopen the order', (await orderOf(late.number)).status === 'expired' && (await entitlementsOf(late.id)).length === 0, JSON.stringify(lateEvt.json))
-check('it is stored as "late" so the owner can refund it', (await sql('select status from payments where id = $1', [latePay.id]))[0].status === 'late')
+check('money that arrives after the deadline still pays the order and unlocks the book', (await orderOf(late.number)).status === 'paid' && (await entitlementsOf(late.id)).length === 1, JSON.stringify(lateEvt.json))
+check('the payment is stored as succeeded', (await sql('select status from payments where id = $1', [latePay.id]))[0].status === 'succeeded')
 
 const canc = await pendingOrder('canc', [E])
 const { payment: cancPay } = await startPayment(canc)
@@ -232,32 +230,7 @@ await submitForm(canc.s, `/orders/${canc.number}`, cancelForm, {}, { page: cancP
 check('cancelling closes the open payment', (await orderOf(canc.number)).status === 'cancelled' && (await sql('select status from payments where id = $1', [cancPay.id]))[0].status === 'expired')
 check('the simulator page of a cancelled order is not payable', !(await new Session({ locale: 'en' }).get(`/pay/simulator/${cancPay.reference}`)).html.includes('Pay (simulate success)'))
 await send(cancPay, 'payment.succeeded')
-check('a payment that still arrives afterwards unlocks nothing and is kept as late', (await orderOf(canc.number)).status === 'cancelled' && (await entitlementsOf(canc.id)).length === 0 && (await sql('select status from payments where id = $1', [cancPay.id]))[0].status === 'late')
-
-// --- refunds ----------------------------------------------------------------------------------------
-console.log('\nRefunds')
-const refunded = await submitForm(guestSim, `/pay/simulator/${pay1.reference}`, simForm('refund'))
-check('the refund goes through the same signed webhook', refunded.status === 303 && refunded.location === `/pay/simulator/${pay1.reference}`, `${refunded.status} ${refunded.location}`)
-check('the order is refunded', (await orderOf(buyer.number)).status === 'refunded')
-check('access is revoked for every book of the order', (await entitlementsOf(buyer.id)).every((e) => e.status === 'revoked' && e.revoked_at !== null))
-check('downloads stop immediately', (await api(`/api/book-files/${fileOfA}/download`, { token: buyer.token })).status === 404)
-check('the payment is refunded', (await sql('select status from payments where id = $1', [pay1.id]))[0].status === 'refunded')
-const refundAgain = await send(pay1, 'payment.refunded')
-check('a second refund event changes nothing', refundAgain.json?.status === 'ignored' && (await orderOf(buyer.number)).status === 'refunded')
-check('a refunded order cannot be paid again by a late "succeeded"', (await send(pay1, 'payment.succeeded')).json?.status === 'ignored' && (await orderOf(buyer.number)).status === 'refunded')
-
-console.log('\nBuying a refunded book again')
-const entIdsBefore = (await entitlementsOf(buyer.id)).map((e) => e.id).sort()
-await addBook(buyer.s, A)
-const reNumber = orderNumberOf(await checkout(buyer.s))
-check('a refunded book can be bought again', Boolean(reNumber) && reNumber !== buyer.number)
-const reOrder = { ...buyer, number: reNumber, order: await orderOf(reNumber) }
-const { payment: rePay } = await startPayment(reOrder)
-await send(rePay, 'payment.succeeded')
-const entsAfter = await entitlementsOf(buyer.id)
-const bookAEnt = entsAfter.filter((e) => e.book_id === A.id)
-check('the old entitlement row is reactivated instead of duplicated', bookAEnt.length === 1 && bookAEnt[0].status === 'active' && bookAEnt[0].revoked_at === null && entIdsBefore.includes(bookAEnt[0].id))
-check('the download works again', (await api(`/api/book-files/${fileOfA}/download`, { token: buyer.token })).ok)
+check('a payment that still arrives afterwards is honoured too', (await orderOf(canc.number)).status === 'paid' && (await entitlementsOf(canc.id)).length === 1 && (await sql('select status from payments where id = $1', [cancPay.id]))[0].status === 'succeeded')
 
 console.log('\nAudit trail')
 check('every verified event was stored once, with an outcome', (await sql("select count(*)::int as n from payment_events where outcome = 'received'"))[0].n === 0)

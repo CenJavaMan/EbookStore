@@ -100,22 +100,14 @@ async function decide(payload: Payload, req: Partial<PayloadRequest>, payment: P
     return ignored('Amount or currency does not match the payment.')
   }
 
-  let order = await payload.findByID({ collection: 'orders', id: idOf(payment.order), depth: 0, ...write })
+  const order = await payload.findByID({ collection: 'orders', id: idOf(payment.order), depth: 0, ...write })
 
   switch (event.type) {
     case 'payment.succeeded': {
       if (order.status === 'paid') return ignored('The order is already paid.')
-      // Already settled (succeeded, refunded or flagged late): a repeat with a new event id changes nothing.
-      if (!['pending', 'expired', 'failed'].includes(payment.status)) return ignored(`The payment is already ${payment.status}.`)
-      // An order whose deadline passed is closed even if nobody opened it since: the late payment must not reopen it.
-      if (order.status === 'pending' && new Date(event.occurredAt).getTime() > new Date(order.expiresAt).getTime()) {
-        order = await payload.update({ collection: 'orders', id: order.id, data: { status: 'expired' }, ...write })
-      }
-      if (order.status !== 'pending' || payment.status !== 'pending') {
-        await payload.update({ collection: 'payments', id: payment.id, data: { status: 'late' }, ...write })
-        payload.logger.error(`Payment ${payment.reference} succeeded for order ${order.orderNumber}, which is ${order.status}. Access NOT granted: refund it.`)
-        return { status: 'applied', detail: `Needs review: payment received for a ${order.status} order. No access granted.` }
-      }
+      if (payment.status === 'succeeded') return ignored('The payment is already succeeded.')
+      // Money received means access, also when the order had already expired or was cancelled in the meantime.
+      if (order.status !== 'pending') payload.logger.warn(`Payment ${payment.reference} arrived for order ${order.orderNumber}, which was ${order.status}. Access granted.`)
       await payload.update({ collection: 'orders', id: order.id, data: { status: 'paid' }, ...write })
       await payload.update({ collection: 'payments', id: payment.id, data: { status: 'succeeded' }, ...write })
       await grantEntitlements(payload, req, order.id, idOf(order.user))
@@ -131,19 +123,10 @@ async function decide(payload: Payload, req: Partial<PayloadRequest>, payment: P
       return { status: 'applied', detail: `Order marked ${next}.` }
     }
 
-    case 'payment.refunded': {
-      if (payment.status !== 'succeeded' && payment.status !== 'late') return ignored('Only a received payment can be refunded.')
-      if (order.status === 'paid') {
-        await payload.update({ collection: 'orders', id: order.id, data: { status: 'refunded' }, ...write })
-        await revokeEntitlements(payload, req, order.id)
-      }
-      await payload.update({ collection: 'payments', id: payment.id, data: { status: 'refunded' }, ...write })
-      return { status: 'applied', detail: 'Payment refunded and access revoked.' }
-    }
   }
 }
 
-/** One entitlement per (user, book). A book bought again after a refund reactivates the old row. */
+/** One entitlement per (user, book). A revoked row is reactivated when the book is bought again. */
 async function grantEntitlements(payload: Payload, req: Partial<PayloadRequest>, orderId: number, userId: number): Promise<void> {
   const write = { overrideAccess: true, req } as const
   const items = await payload.find({ collection: 'order-items', where: { order: { equals: orderId } }, limit: 200, pagination: false, depth: 0, ...write })
@@ -170,14 +153,4 @@ async function grantEntitlements(payload: Payload, req: Partial<PayloadRequest>,
   if (bookIds.length) {
     await payload.delete({ collection: 'cart-items', where: { and: [{ user: { equals: userId } }, { book: { in: bookIds } }] }, ...write })
   }
-}
-
-async function revokeEntitlements(payload: Payload, req: Partial<PayloadRequest>, orderId: number): Promise<void> {
-  await payload.update({
-    collection: 'entitlements',
-    where: { and: [{ order: { equals: orderId } }, { status: { equals: 'active' } }] },
-    data: { status: 'revoked' },
-    overrideAccess: true,
-    req,
-  })
 }

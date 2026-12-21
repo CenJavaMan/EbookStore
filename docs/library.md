@@ -12,14 +12,14 @@ the address (`/library?shelf=finished`), so it can be bookmarked.
 
 The data lives on the ownership row (`entitlements.shelf`, `entitlements.downloadedAt`, migration
 `reading_shelves`), is written only by server code after checking that the signed-in account owns the book, and
-survives a refund followed by a new purchase. The buttons are plain forms, so they work without JavaScript. These are
+survives the entry being revoked and bought again. The buttons are plain forms, so they work without JavaScript. These are
 for owned books only; there is no wishlist for books not yet bought.
 
 ## Who owns what
 
-Ownership is an **active entitlement** (created when a verified payment arrives, revoked on refund; see
-[payments.md](payments.md)). Everything below checks it **on every request**, so a refund stops reading and
-downloading immediately, even for a book that is already open in a tab (the next page or chapter request is refused).
+Ownership is an **active entitlement** (created when a verified payment arrives, see
+[payments.md](payments.md)). Everything below checks it **on every request**, so revoking an entitlement (staff
+only, for example after abuse) stops reading and downloading immediately, even for a book that is already open in a tab (the next page or chapter request is refused).
 
 | Who | Library page | Files |
 | --- | --- | --- |
@@ -47,7 +47,7 @@ The reader fetches `/library/:slug/file/:format` from **our own server**, which 
 private bucket. A signed URL would also work, but streaming through the server means:
 
 - the browser never sees a bucket address and the bucket needs **no CORS rules**;
-- access is re-checked on every range request (immediate effect of a refund);
+- access is re-checked on every range request (revoking has immediate effect);
 - nothing sensitive can be copied from the page source or the address bar.
 
 Responses are `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff` and
@@ -101,5 +101,5 @@ Files are replaced **in place** (a published book may never be left without a fi
 
 `npm test -- library` (52 checks): ownership for guests, strangers, owners and staff; exact bytes and `Range`
 handling (206, suffix, open-ended, multiple/malformed/backwards ignored, 416); identical 404s for probing;
-signed download URL contents; reader pages; unpublished books; refund revokes access immediately and a re-purchase
+signed download URL contents; reader pages; unpublished books; a revoked entry loses access immediately and a re-purchase
 restores it. `npm run test:prod` repeats the guest checks on the production build.

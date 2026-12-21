@@ -205,7 +205,7 @@ export interface Category {
 export interface Cover {
   id: number;
   /**
-   * Short description for screen readers, e.g. the book title.
+   * Read aloud to people who cannot see the picture, and shown if it fails to load. The book title is fine.
    */
   alt: string;
   prefix?: string | null;
@@ -317,7 +317,7 @@ export interface User {
   collection: 'users';
 }
 /**
- * Created at checkout and updated automatically when the payment provider reports a payment. Orders cannot be edited here; refunds are made at the provider.
+ * Created at checkout. Access to the books is given as soon as the payment succeeds. Orders cannot be edited here.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "orders".
@@ -326,10 +326,10 @@ export interface Order {
   id: number;
   orderNumber: string;
   user: number | User;
-  status: 'pending' | 'paid' | 'expired' | 'cancelled' | 'failed' | 'refunded';
+  status: 'pending' | 'paid' | 'expired' | 'cancelled' | 'failed';
   currency: 'IDR' | 'USD';
   /**
-   * In the order's currency, as stored: whole rupiah for IDR, cents for USD.
+   * In the order’s currency, as stored: whole rupiah for IDR, cents for USD.
    */
   total: number;
   expiresAt: string;
@@ -362,7 +362,7 @@ export interface OrderItem {
   createdAt: string;
 }
 /**
- * Status "late" means money arrived after the order was closed. Refund it at the provider.
+ * What the payment provider reported for each order.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payments".
@@ -372,7 +372,7 @@ export interface Payment {
   order: number | Order;
   provider: string;
   /**
-   * The provider's id for this payment.
+   * The provider’s id for this payment.
    */
   reference: string;
   /**
@@ -382,11 +382,11 @@ export interface Payment {
   amount: number;
   createdAt: string;
   currency: 'IDR' | 'USD';
-  status: 'pending' | 'succeeded' | 'failed' | 'expired' | 'refunded' | 'late';
+  status: 'pending' | 'succeeded' | 'failed' | 'expired';
   updatedAt: string;
 }
 /**
- * Which books each customer owns. Created automatically when an order is paid and revoked on refund, so there is nothing to edit by hand.
+ * Which books each customer owns. Created automatically when a payment succeeds, so there is nothing to edit by hand.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "entitlements".

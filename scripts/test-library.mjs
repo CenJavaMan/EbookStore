@@ -1,7 +1,7 @@
 /**
  * Black-box test for the library, downloads and reader delivery (PR9).
  * Ownership decides everything, on every request: the library page, the byte stream the in-browser readers use
- * (with Range support), the download redirect and the reader pages. A refund takes access away at once.
+ * (with Range support), the download redirect and the reader pages. A revoked library entry loses access at once.
  * Run through the test runner:
  *
  *   npm test -- library
@@ -75,7 +75,7 @@ async function send(payment, type) {
   return fetch(`${BASE}/webhooks/payments/simulator`, { method: 'POST', headers: { [SIGNATURE_HEADER]: signBody(SECRET, body) }, body })
 }
 
-/** The real purchase path: cart, checkout, pay, signed webhook. Returns what a refund needs. */
+/** The real purchase path: cart, checkout, pay, signed webhook. Returns the order and its payment. */
 async function buy(buyer, books) {
   for (const book of books) await addBook(buyer.s, book)
   const number = orderNumberOf(await checkout(buyer.s))
@@ -215,15 +215,14 @@ await submitForm(u2.s, '/library', shelfForm(A.id, 'finished'), {}, { page: { ht
 check("another account cannot mark someone else's book", (await rowOf(u1.id, A.id)).shelf === null)
 
 // --- unpublished books stay available to those who paid -------------------------------------------------
-console.log('\nUnpublished books and refunds')
+console.log('\nUnpublished books and revoked access')
 const unpublish = await api(`/api/books/${B.id}`, { method: 'PATCH', token: ownerToken, body: { status: 'draft' } })
 check('setup: the owner unpublishes book B', unpublish.ok, JSON.stringify(unpublish.json?.errors ?? ''))
 check('the buyer still reads and downloads a book that left the shop', (await raw(u1.s, `/library/${B.slug}/file/pdf`)).status === 200 && (await u1.s.get('/library')).html.includes('Beta Guide'))
 
-// --- a refund takes access away ----------------------------------------------------------------------------
-const refund = await send(purchase1.payment, 'payment.refunded')
-check('setup: the gateway reports a refund', refund.status === 200)
-check('after the refund the file stream is 404 at once', (await raw(u1.s, `/library/${A.slug}/file/pdf`)).status === 404 && (await raw(u1.s, `/library/${B.slug}/file/pdf`)).status === 404)
+// --- a revoked library entry takes access away --------------------------------------------------------------
+await sql("update entitlements set status = 'revoked', revoked_at = now() where order_id = $1", [purchase1.order.id])
+check('once revoked the file stream is 404 at once', (await raw(u1.s, `/library/${A.slug}/file/pdf`)).status === 404 && (await raw(u1.s, `/library/${B.slug}/file/pdf`)).status === 404)
 check('and the download link, the reader page and the library listing too', (await raw(u1.s, `/library/${A.slug}/download/pdf`)).status === 404 && (await u1.s.get(`/library/${A.slug}/read/pdf`)).status === 404 && !(await u1.s.get('/library')).html.includes('Alpha Tales'))
 check('a range request cannot sneak past either', (await raw(u1.s, `/library/${A.slug}/file/pdf`, { Range: 'bytes=0-10' })).status === 404)
 check("other buyers' libraries are untouched", (await raw(u3.s, `/library/${C.slug}/file/pdf`)).status === 200)

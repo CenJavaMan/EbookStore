@@ -1,6 +1,7 @@
 import { APIError, type CollectionConfig } from 'payload'
 
 import { isStaff } from '../access/index.ts'
+import { both } from '../fields/admin-cells.ts'
 
 /**
  * Every webhook that passed signature checks, once. The unique index on (provider, eventId) is what makes
@@ -9,9 +10,9 @@ import { isStaff } from '../access/index.ts'
  */
 export const PaymentEvents: CollectionConfig = {
   slug: 'payment-events',
+  labels: { singular: both('Payment event', 'Log pembayaran'), plural: both('Payment events', 'Log pembayaran') },
   admin: {
-    group: 'Technical',
-    description: 'Every verified message from the payment provider, kept once. Useful to find out what happened to a payment.',
+    group: both('Technical', 'Teknis'),
     useAsTitle: 'eventId',
     defaultColumns: ['eventId', 'type', 'reference', 'outcome', 'createdAt'],
   },
@@ -30,11 +31,11 @@ export const PaymentEvents: CollectionConfig = {
     ],
   },
   fields: [
-    { name: 'provider', type: 'text', required: true },
-    { name: 'eventId', type: 'text', required: true },
-    { name: 'type', type: 'text', required: true },
-    { name: 'reference', type: 'text', required: true, index: true },
-    { name: 'order', type: 'relationship', relationTo: 'orders', index: true },
-    { name: 'outcome', type: 'text', required: true, admin: { description: 'What the server did with the event.' } },
+    { name: 'provider', label: both('Provider', 'Penyedia'), type: 'text', required: true },
+    { name: 'eventId', label: both('Event ID', 'ID kejadian'), type: 'text', required: true },
+    { name: 'type', label: both('Type', 'Jenis'), type: 'text', required: true },
+    { name: 'reference', label: both('Reference', 'Referensi'), type: 'text', required: true, index: true },
+    { name: 'order', label: both('Order', 'Pesanan'), type: 'relationship', relationTo: 'orders', index: true },
+    { name: 'outcome', label: both('Outcome', 'Hasil'), type: 'text', required: true },
   ],
 }

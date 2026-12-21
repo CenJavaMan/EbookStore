@@ -1,21 +1,19 @@
 /** Payment rules shared by collections, webhook handling and tests. Plain values only. */
-export const PAYMENT_STATUSES = ['pending', 'succeeded', 'failed', 'expired', 'refunded', 'late'] as const
+export const PAYMENT_STATUSES = ['pending', 'succeeded', 'failed', 'expired'] as const
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number]
 
 /**
- * `late` = the gateway reported a successful payment after our order was already closed (expired or cancelled).
- * The order is NOT reopened and no access is granted: the owner has to refund it. It is stored so it is never lost.
+ * The store's rule is simple: a successful payment gives access. So a payment we had already closed as failed or
+ * expired can still turn into `succeeded` if the money arrives after all. `succeeded` is final.
  */
 export const PAYMENT_TRANSITIONS: Record<PaymentStatus, readonly PaymentStatus[]> = {
-  pending: ['succeeded', 'failed', 'expired', 'late'],
-  succeeded: ['refunded'],
-  failed: ['late'], // a "succeeded" after a "failed" is contradictory: keep it visible for review
-  expired: ['late'], // money can still arrive for a payment we had already closed
-  refunded: [],
-  late: ['refunded'],
+  pending: ['succeeded', 'failed', 'expired'],
+  succeeded: [],
+  failed: ['succeeded'],
+  expired: ['succeeded'],
 }
 
-export const PAYMENT_EVENT_TYPES = ['payment.succeeded', 'payment.failed', 'payment.expired', 'payment.refunded'] as const
+export const PAYMENT_EVENT_TYPES = ['payment.succeeded', 'payment.failed', 'payment.expired'] as const
 export type PaymentEventType = (typeof PAYMENT_EVENT_TYPES)[number]
 
 export const isPaymentEventType = (value: unknown): value is PaymentEventType =>

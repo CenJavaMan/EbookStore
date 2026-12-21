@@ -14,7 +14,7 @@ const DESKTOP_MIN = 1025
  * one thing: Payload starts with the menu HIDDEN on screens up to 1440px wide, which covers most laptops. Here it
  * starts open on desktop, unless the person closed it themselves, and that choice is remembered.
  */
-export function NavShell({ children }: { children: React.ReactNode }) {
+export function NavShell({ children, closeLabel }: { children: React.ReactNode; closeLabel: string }) {
   const { hydrated, navOpen, navRef, setNavOpen, shouldAnimate } = useNav()
   const { getPreference, setPreference } = usePreferences()
   const restored = useRef(false)
@@ -49,7 +49,7 @@ export function NavShell({ children }: { children: React.ReactNode }) {
     <aside className={`nav cs-nav ${state}`} inert={!navOpen ? true : undefined}>
       <div className="nav__scroll" ref={navRef}>
         {/* Only visible on phones, where the menu covers the page and needs its own way out. */}
-        <button type="button" className="cs-nav__close" onClick={() => setNavOpen(false)} aria-label="Close menu">
+        <button type="button" className="cs-nav__close" onClick={() => setNavOpen(false)} aria-label={closeLabel}>
           <Hamburger isActive />
         </button>
         {children}
