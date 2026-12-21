@@ -50,8 +50,8 @@ export default buildConfig({
         Logo: '/components/brand/admin-graphics#AdminLogo',
         Icon: '/components/brand/admin-graphics#AdminIcon',
       },
-      // Sales dashboard for the owner: shortcuts in the navigation, an owner home page, and a full report.
-      beforeNavLinks: ['/components/admin/nav-shortcuts#NavShortcuts'],
+      // Sales dashboard for the owner: our own sidebar, an owner home page, and a full report.
+      Nav: '/components/admin/nav#AdminNav',
       beforeDashboard: ['/components/admin/owner-home#OwnerHome'],
       beforeLogin: ['/components/admin/login-note#LoginNote'],
       views: {

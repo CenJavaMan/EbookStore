@@ -3,53 +3,18 @@ import { Gutter } from '@payloadcms/ui'
 import type { AdminViewServerProps } from 'payload'
 
 import { hasRole } from '@/access/index'
-import { CURRENCIES, formatAmount, type Currency } from '@/lib/currency'
-import { getSalesReport, type CurrencyTotals, type SalesReport, type SeriesPoint } from '@/lib/reports'
+import { CURRENCIES, formatAmount } from '@/lib/currency'
+import { getSalesBreakdown, getSalesReport, type CurrencyTotals } from '@/lib/reports'
 import { PRESETS, REPORT_TIME_ZONE, resolvePeriod, type Period } from '@/lib/reports/period'
 
 import { AdminStyles } from './admin-styles'
+import { BestSellersChart, CategoriesChart, CustomersChart, HoursChart, OrdersChart, OutcomesChart, RevenueChart, WeekdayChart } from './sales-charts'
 
 const PRESET_LABELS: Record<(typeof PRESETS)[number], string> = { '7d': 'Last 7 days', '30d': 'Last 30 days', '90d': 'Last 90 days', all: 'All time' }
 
 const exportQuery = (period: Period) => (period.key === 'all' ? 'period=all' : `from=${period.fromDay}&to=${period.toDay}`)
 
 const percent = (value: number | null) => (value === null ? 'No orders yet' : `${(value * 100).toFixed(1)}%`)
-
-/** Bar chart of net revenue for one currency. Plain SVG rendered on the server, no chart library. */
-function NetChart({ report, currency }: { report: SalesReport; currency: Currency }) {
-  const points = new Map(report.series.filter((p: SeriesPoint) => p.currency === currency).map((p) => [p.bucket, p]))
-  const values = report.buckets.map((bucket) => points.get(bucket)?.net ?? 0)
-  const max = Math.max(...values, 1)
-  const W = 800
-  const H = 170
-  const gap = values.length > 60 ? 1 : 3
-  const barWidth = Math.max((W - gap * (values.length - 1)) / Math.max(values.length, 1), 1)
-  const label = (bucket: string) => (report.granularity === 'month' ? bucket.slice(0, 7) : bucket.slice(5))
-  const first = report.buckets[0]
-  const last = report.buckets[report.buckets.length - 1]
-  const best = values.indexOf(Math.max(...values))
-  return (
-    <figure className="cs-chart">
-      <svg viewBox={`0 0 ${W} ${H + 2}`} role="img" aria-label={`Net revenue in ${currency} per ${report.granularity}, from ${first} to ${last}. Highest: ${report.buckets[best]} with ${formatAmount(values[best] ?? 0, currency)}.`} preserveAspectRatio="none">
-        <line x1="0" x2={W} y1={H} y2={H} className="cs-axis" />
-        {values.map((value, i) => {
-          const height = Math.round((value / max) * (H - 8))
-          return (
-            <rect key={report.buckets[i]} x={i * (barWidth + gap)} y={H - height} width={barWidth} height={Math.max(height, value > 0 ? 2 : 0)} rx="1.5" className={value > 0 ? 'cs-bar' : 'cs-bar cs-bar--empty'}>
-              <title>{`${report.buckets[i]}: ${formatAmount(value, currency)}`}</title>
-            </rect>
-          )
-        })}
-      </svg>
-      {/* Labels are HTML, not SVG text, because the SVG stretches to the width of the page. */}
-      <div className="cs-ticks" aria-hidden>
-        <span>{label(first)}</span>
-        <span>{label(last)}</span>
-      </div>
-      <figcaption className="cs-muted">Tallest bar: {formatAmount(max === 1 && values.every((v) => v === 0) ? 0 : max, currency)}</figcaption>
-    </figure>
-  )
-}
 
 function Totals({ totals }: { totals: CurrencyTotals }) {
   const { currency } = totals
@@ -81,6 +46,7 @@ export async function SalesView({ initPageResult, params, searchParams }: AdminV
   const allowed = Boolean(user) && hasRole(user, 'superadmin', 'owner')
   const period = resolvePeriod(searchParams ?? {})
   const report = allowed ? await getSalesReport(req.payload, period) : null
+  const breakdown = report ? await getSalesBreakdown(req.payload, report) : null
 
   return (
     <DefaultTemplate i18n={req.i18n} locale={locale} params={params} payload={req.payload} permissions={permissions} searchParams={searchParams} user={user || undefined} visibleEntities={visibleEntities}>
@@ -101,7 +67,7 @@ export async function SalesView({ initPageResult, params, searchParams }: AdminV
             )}
           </header>
 
-          {!report ? (
+          {!report || !breakdown ? (
             <p>Only the store owner and administrators can see sales.</p>
           ) : (
             <>
@@ -136,8 +102,7 @@ export async function SalesView({ initPageResult, params, searchParams }: AdminV
                         {currency === 'IDR' ? 'Rupiah (IDR)' : 'US dollars (USD)'}
                       </h2>
                       <Totals totals={totals} />
-                      <h3>Net revenue per {report.granularity}</h3>
-                      <NetChart report={report} currency={currency} />
+                      <RevenueChart report={report} currency={currency} />
                     </section>
                   )
                 })
@@ -178,36 +143,51 @@ export async function SalesView({ initPageResult, params, searchParams }: AdminV
                 )}
               </section>
 
+              <section aria-labelledby="cs-trends">
+                <h2 id="cs-trends">Trends</h2>
+                <div className="cs-chartgrid">
+                  <OrdersChart report={report} />
+                  <CustomersChart report={report} breakdown={breakdown} />
+                  <OutcomesChart report={report} />
+                  <CategoriesChart breakdown={breakdown} />
+                  <WeekdayChart breakdown={breakdown} />
+                  <HoursChart breakdown={breakdown} />
+                </div>
+              </section>
+
               <section aria-labelledby="cs-top">
                 <h2 id="cs-top">Best sellers</h2>
+                {report.topBooks.length > 0 && <BestSellersChart report={report} />}
                 {report.topBooks.length === 0 ? (
                   <p className="cs-empty">No sales yet.</p>
                 ) : (
-                  <table className="cs-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Book</th>
-                        <th scope="col" className="num">Sold</th>
-                        {CURRENCIES.map((c) => (
-                          <th key={c} scope="col" className="num">{c} revenue</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {report.topBooks.map((book) => (
-                        <tr key={book.bookId}>
-                          <td>
-                            <a href={`/admin/collections/books/${book.bookId}`}>{book.title}</a>
-                            <div className="cs-muted">{book.authors}</div>
-                          </td>
-                          <td className="num">{book.units}</td>
+                  <div className="cs-scroll">
+                    <table className="cs-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Book</th>
+                          <th scope="col" className="num">Sold</th>
                           {CURRENCIES.map((c) => (
-                            <td key={c} className="num">{book.revenue[c] ? formatAmount(book.revenue[c], c) : '–'}</td>
+                            <th key={c} scope="col" className="num">{c} revenue</th>
                           ))}
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {report.topBooks.map((book) => (
+                          <tr key={book.bookId}>
+                            <td>
+                              <a href={`/admin/collections/books/${book.bookId}`}>{book.title}</a>
+                              <div className="cs-muted">{book.authors}</div>
+                            </td>
+                            <td className="num">{book.units}</td>
+                            {CURRENCIES.map((c) => (
+                              <td key={c} className="num">{book.revenue[c] ? formatAmount(book.revenue[c], c) : '–'}</td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
                 <p className="cs-muted">Counts only orders that are still paid (refunds excluded).</p>
               </section>

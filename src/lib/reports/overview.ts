@@ -37,6 +37,16 @@ export async function getAttention(payload: Payload, now: Date = new Date()): Pr
   }
 }
 
+/** The three numbers shown in the sidebar. Kept to plain counts: the sidebar is drawn on every admin page. */
+export async function getNavCounts(payload: Payload, now: Date = new Date()): Promise<Pick<Attention, 'latePayments' | 'openOrders' | 'draftBooks'>> {
+  const [late, open, drafts] = await Promise.all([
+    payload.count({ collection: 'payments', where: { status: { equals: 'late' } }, overrideAccess: true }),
+    payload.count({ collection: 'orders', where: { and: [{ status: { equals: 'pending' } }, { expiresAt: { greater_than: now.toISOString() } }] }, overrideAccess: true }),
+    payload.count({ collection: 'books', where: { status: { equals: 'draft' } }, overrideAccess: true }),
+  ])
+  return { latePayments: late.totalDocs, openOrders: open.totalDocs, draftBooks: drafts.totalDocs }
+}
+
 export async function getRecentOrders(payload: Payload, limit = 8): Promise<RecentOrder[]> {
   const orders = await payload.find({ collection: 'orders', sort: '-createdAt', limit, depth: 1, overrideAccess: true })
   return orders.docs.map((order: Order) => {

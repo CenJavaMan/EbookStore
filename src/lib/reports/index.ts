@@ -192,6 +192,54 @@ export async function getSalesReport(payload: Payload, period: Period, now: Date
   }
 }
 
+export type SalesBreakdown = {
+  /** New customer accounts per bucket, aligned with report.buckets. */
+  newCustomers: number[]
+  /** Copies still sold per category (a book in two categories counts in both). */
+  categories: { name: string; units: number }[]
+  /** Paid orders by weekday, Monday first, Jakarta time. */
+  weekdays: number[]
+  /** Paid orders by hour of the day (0-23), Jakarta time. */
+  hours: number[]
+}
+
+/** The extra series behind the charts. Same period, bucketing and time zone as the report they belong to. */
+export async function getSalesBreakdown(payload: Payload, report: SalesReport): Promise<SalesBreakdown> {
+  const { period, granularity } = report
+  const range = paidRange(period)
+  const sold = sql`o.status in ('paid', 'refunded') and o.paid_at is not null and ${range}`
+  const [customerRows, categoryRows, weekdayRows, hourRows] = await Promise.all([
+    run(
+      payload,
+      sql`select to_char(date_trunc(${granularity}, u.created_at at time zone ${REPORT_TIME_ZONE}), 'YYYY-MM-DD') as bucket, count(*)::int as count
+          from users u where u.role = 'buyer' and ${createdRange(period, sql.raw('u.created_at'))} group by 1`,
+    ),
+    run(
+      payload,
+      sql`select c.name, count(*)::int as units
+          from order_items i
+          join orders o on o.id = i.order_id
+          join books_rels r on r.parent_id = i.book_id and r.path = 'categories'
+          join categories c on c.id = r.categories_id
+          where o.status = 'paid' and o.paid_at is not null and ${range}
+          group by c.name order by units desc, c.name limit 10`,
+    ),
+    run(payload, sql`select extract(isodow from o.paid_at at time zone ${REPORT_TIME_ZONE})::int as day, count(*)::int as count from orders o where ${sold} group by 1`),
+    run(payload, sql`select extract(hour from o.paid_at at time zone ${REPORT_TIME_ZONE})::int as hour, count(*)::int as count from orders o where ${sold} group by 1`),
+  ])
+  const customers = new Map(customerRows.map((r) => [String(r.bucket), num(r.count)]))
+  const weekdays = Array.from({ length: 7 }, () => 0)
+  for (const r of weekdayRows) weekdays[num(r.day) - 1] = num(r.count)
+  const hours = Array.from({ length: 24 }, () => 0)
+  for (const r of hourRows) hours[num(r.hour)] = num(r.count)
+  return {
+    newCustomers: report.buckets.map((bucket) => customers.get(bucket) ?? 0),
+    categories: categoryRows.map((r) => ({ name: String(r.name), units: num(r.units) })),
+    weekdays,
+    hours,
+  }
+}
+
 export type SalesLine = { orderNumber: string; paidAt: string; status: string; currency: string; bookId: number; title: string; unitAmount: number }
 export const MAX_EXPORT_LINES = 50_000
 

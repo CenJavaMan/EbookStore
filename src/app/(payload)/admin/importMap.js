@@ -7,11 +7,11 @@ import { DateTimeCell as DateTimeCell_82d45031ba630664b60abac07ecd5b29 } from '.
 import { BuyerCell as BuyerCell_82d45031ba630664b60abac07ecd5b29 } from '../../../components/admin/cells'
 import { MoneyCell as MoneyCell_82d45031ba630664b60abac07ecd5b29 } from '../../../components/admin/cells'
 import { BookCell as BookCell_82d45031ba630664b60abac07ecd5b29 } from '../../../components/admin/cells'
+import { AdminNav as AdminNav_17372ecfb774b723c45e7850896fd315 } from '../../../components/admin/nav'
 import { AdminIcon as AdminIcon_ced07981d4d8fbb32f63e37d3f4f4767 } from '../../../components/brand/admin-graphics'
 import { AdminLogo as AdminLogo_ced07981d4d8fbb32f63e37d3f4f4767 } from '../../../components/brand/admin-graphics'
 import { OwnerHome as OwnerHome_fd170be245c223027dec729bfa32f0f7 } from '../../../components/admin/owner-home'
 import { LoginNote as LoginNote_14682401db1ca12027a15a314255b5bd } from '../../../components/admin/login-note'
-import { NavShortcuts as NavShortcuts_ef50c1edb680bea7863d1e1caf8acf1c } from '../../../components/admin/nav-shortcuts'
 import { SalesView as SalesView_12d399fc139d924b3384d97806abf2ac } from '../../../components/admin/sales-view'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 import { S3ClientUploadHandler as S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24 } from '@payloadcms/storage-s3/client'
@@ -27,11 +27,11 @@ export const importMap = {
   "/components/admin/cells#BuyerCell": BuyerCell_82d45031ba630664b60abac07ecd5b29,
   "/components/admin/cells#MoneyCell": MoneyCell_82d45031ba630664b60abac07ecd5b29,
   "/components/admin/cells#BookCell": BookCell_82d45031ba630664b60abac07ecd5b29,
+  "/components/admin/nav#AdminNav": AdminNav_17372ecfb774b723c45e7850896fd315,
   "/components/brand/admin-graphics#AdminIcon": AdminIcon_ced07981d4d8fbb32f63e37d3f4f4767,
   "/components/brand/admin-graphics#AdminLogo": AdminLogo_ced07981d4d8fbb32f63e37d3f4f4767,
   "/components/admin/owner-home#OwnerHome": OwnerHome_fd170be245c223027dec729bfa32f0f7,
   "/components/admin/login-note#LoginNote": LoginNote_14682401db1ca12027a15a314255b5bd,
-  "/components/admin/nav-shortcuts#NavShortcuts": NavShortcuts_ef50c1edb680bea7863d1e1caf8acf1c,
   "/components/admin/sales-view#SalesView": SalesView_12d399fc139d924b3384d97806abf2ac,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1,
   "@payloadcms/storage-s3/client#S3ClientUploadHandler": S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24

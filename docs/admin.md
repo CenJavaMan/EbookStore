@@ -9,9 +9,13 @@ day. Only `owner` and `superadmin` accounts can sign in (customers use the store
 - **Home** (`OwnerHome`): a greeting, quick actions (Add a book, Orders, Sales report, Open the store; plus
   Accounts for a superadmin), the last 30 days (net revenue per currency, new customers, checkout conversion),
   **Needs your attention**, and the latest orders. The standard collection cards sit underneath under "All data".
-- **Menu**: *Home* and *Sales report* on top, then the groups **Catalog** (books, categories, covers, book files),
-  **Sales** (orders, payments, customer libraries, carts), **Accounts** (users) and **Technical** (order lines, payment
-  events), which an owner rarely needs.
+- **Sidebar** (`nav.tsx`, replaces Payload's menu): brand, an **Add a book** button, then **Overview** (Home, Sales
+  report), **Sales** (Orders, Payments, Customer libraries), **Catalog** (Books, Ebook files, Covers, Categories) and
+  **People** (Accounts). A superadmin also gets Carts and a **Technical** group (order lines, payment events).
+  Numbers show where work waits: unpaid orders, payments to refund (red) and draft books. At the bottom: open the
+  store, your account with its role, and log out. The current page is highlighted. On laptops it starts **open**
+  (Payload hides its menu up to 1440px wide) and remembers if you close it; on phones it covers the page and closes
+  after you pick something.
 - **Lists** read like a shop, not a database:
 
   | Was | Is now |
@@ -48,15 +52,16 @@ Status pills and shared page styles: `cells.tsx`, `admin-styles.tsx`.
 - **Cells** (`src/components/admin/cells.tsx`): server components referenced from the collections with
   `admin.components.Cell` (see `src/fields/admin-cells.ts`). Payload shows `createdAt` and `updatedAt` in UTC, so
   those fields are declared explicitly (same column, same index) to attach the Jakarta-time cell. No migration is needed.
-- **Home, menu shortcuts, login note, checklist, price preview**: `owner-home.tsx`, `nav-shortcuts.tsx`,
+- **Home, menu shortcuts, login note, checklist, price preview**: `owner-home.tsx`, `nav.tsx` + `nav-client.tsx`,
   `login-note.tsx`, `publish-checklist.tsx`, `price-preview.tsx`, registered in `payload.config.ts` and in the
   generated `importMap.js` (run `npm run generate:importmap` after adding a component).
 - Data for the home page: `src/lib/reports/overview.ts` and the sales report (`docs/reports.md`).
 
 ### Rules to keep
 
-- **Collection order in `payload.config.ts` matters twice.** It sets the order of the menu groups, and Payload numbers
-  same-named indexes by it (`user_book_idx`). `CartItems` must stay before `Entitlements`, or the next
+- **A new collection does not appear in the sidebar by itself**: add it in `nav.tsx`.
+- **Collection order in `payload.config.ts` matters twice.** It sets the order of the cards on the home page, and Payload
+  numbers same-named indexes by it (`user_book_idx`). `CartItems` must stay before `Entitlements`, or the next
   `migrations:check` reports drift and a pointless index rename.
 - Cells that read other collections (customer, book) run only inside admin lists, which only staff can open.
 - Anything new for the panel should use the `--theme-*` and `--cs-*` variables, never fixed colours, so dark mode works.

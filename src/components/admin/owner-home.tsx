@@ -9,6 +9,7 @@ import { REPORT_TIME_ZONE, resolvePeriod } from '@/lib/reports/period'
 
 import { StatusPill, formatWib } from './cells'
 import { AdminStyles } from './admin-styles'
+import { BestSellersChart, OrdersChart, OutcomesChart, RevenueChart } from './sales-charts'
 
 const greeting = (now: Date): string => {
   const hour = new Date(now.getTime() + 7 * 3_600_000).getUTCHours() // Jakarta
@@ -100,6 +101,18 @@ export async function OwnerHome({ user, payload }: ServerProps) {
         </div>
       </section>
 
+      <section aria-labelledby="cs-home-trends">
+        <h2 id="cs-home-trends">Trends</h2>
+        <div className="cs-chartgrid">
+          {CURRENCIES.map((currency) => (
+            <RevenueChart key={currency} report={report} currency={currency} />
+          ))}
+          <OrdersChart report={report} />
+          <OutcomesChart report={report} />
+          <BestSellersChart report={report} limit={5} />
+        </div>
+      </section>
+
       <div className="cs-columns">
         <section aria-labelledby="cs-home-todo" className="cs-panel">
           <h2 id="cs-home-todo">Needs your attention</h2>
@@ -129,32 +142,34 @@ export async function OwnerHome({ user, payload }: ServerProps) {
           {recent.length === 0 ? (
             <p className="cs-muted">No orders yet. They appear here as soon as someone checks out.</p>
           ) : (
-            <table className="cs-table">
-              <thead>
-                <tr>
-                  <th scope="col">Order</th>
-                  <th scope="col">Customer</th>
-                  <th scope="col" className="num">Total</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Placed</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recent.map((order) => (
-                  <tr key={order.id}>
-                    <td>
-                      <Link href={`/admin/collections/orders/${order.id}`}>{order.orderNumber}</Link>
-                    </td>
-                    <td>{order.customer}</td>
-                    <td className="num">{isCurrency(order.currency) ? formatAmount(order.total, order.currency) : order.total}</td>
-                    <td>
-                      <StatusPill value={order.status} />
-                    </td>
-                    <td className="cs-muted">{formatWib(order.createdAt)}</td>
+            <div className="cs-scroll">
+              <table className="cs-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Order</th>
+                    <th scope="col">Customer</th>
+                    <th scope="col" className="num">Total</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Placed</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {recent.map((order) => (
+                    <tr key={order.id}>
+                      <td>
+                        <Link href={`/admin/collections/orders/${order.id}`}>{order.orderNumber}</Link>
+                      </td>
+                      <td>{order.customer}</td>
+                      <td className="num">{isCurrency(order.currency) ? formatAmount(order.total, order.currency) : order.total}</td>
+                      <td>
+                        <StatusPill value={order.status} />
+                      </td>
+                      <td className="cs-muted">{formatWib(order.createdAt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
       </div>

@@ -51,13 +51,49 @@ const CSS = `
 .cs-range { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-left: auto; font-size: 0.85rem; }
 .cs-range input { height: 2.2rem; padding: 0 0.5rem; border-radius: var(--style-radius-s); border: 1px solid var(--theme-elevation-200); background: var(--theme-input-bg, var(--theme-elevation-0)); color: var(--theme-text); }
 
-.cs-chart { margin: 0; border: 1px solid var(--theme-elevation-150); border-radius: var(--style-radius-m); padding: 1rem; background: var(--theme-elevation-50); }
-.cs-chart svg { width: 100%; height: 12rem; display: block; }
-.cs-bar { fill: var(--cs-primary); }
-.cs-bar--empty { fill: var(--theme-elevation-150); }
-.cs-axis { stroke: var(--theme-elevation-300); stroke-width: 1; }
-.cs-ticks { display: flex; justify-content: space-between; color: var(--theme-elevation-600); font-size: 0.75rem; margin: 0.25rem 0; font-variant-numeric: tabular-nums; }
+.cs-chartgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem; }
+@media (min-width: 1100px) { .cs-chartgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cs-home .cs-chartcard, .cs-sales .cs-chartcard { border: 1px solid var(--theme-elevation-150); border-radius: var(--style-radius-m); padding: 1rem 1.1rem; background: var(--theme-elevation-50); gap: 0.75rem; min-width: 0; }
+.cs-chartcard h3 { margin: 0; font-size: 1rem; font-weight: 700; }
 
+.cs-legend { display: flex; flex-wrap: wrap; gap: 1rem; list-style: none; margin: 0 0 0.5rem; padding: 0; font-size: 0.8rem; color: var(--theme-elevation-700); }
+.cs-legend li { display: flex; align-items: center; gap: 0.4rem; }
+.cs-legend span { width: 0.7rem; height: 0.7rem; border-radius: 2px; }
+
+.cs-col__frame { display: flex; gap: 0.4rem; padding-top: 0.6rem; }
+.cs-col__yaxis { position: relative; width: 3.6rem; height: 11rem; flex-shrink: 0; font-size: 0.7rem; color: var(--theme-elevation-600); font-variant-numeric: tabular-nums; }
+.cs-col__yaxis span { position: absolute; right: 0; transform: translateY(50%); white-space: nowrap; }
+.cs-col__plot { position: relative; flex: 1; min-width: 0; height: 11rem; outline: none; }
+.cs-col__plot:focus-visible { outline: var(--accessibility-outline); outline-offset: 4px; }
+.cs-col__grid { position: absolute; left: 0; right: 0; height: 1px; background: var(--theme-elevation-150); }
+.cs-col__slots { position: absolute; inset: 0; display: flex; align-items: stretch; gap: 2px; }
+.cs-col__slot { flex: 1; min-width: 0; display: flex; align-items: flex-end; justify-content: center; border-radius: 4px 4px 0 0; }
+.cs-col__slot.is-active { background: var(--theme-elevation-100); }
+.cs-col__stack { display: flex; flex-direction: column-reverse; gap: 2px; width: 100%; max-width: 24px; min-height: 2px; border-radius: 4px 4px 0 0; overflow: hidden; }
+.cs-col__stack span { flex-basis: 0; min-height: 1px; }
+.cs-col__x { display: flex; gap: 2px; margin: 0.3rem 0 0 4rem; font-size: 0.7rem; color: var(--theme-elevation-600); }
+.cs-col__x span { flex: 1; min-width: 0; display: flex; justify-content: center; height: 1rem; }
+.cs-col__x b { font-weight: 400; white-space: nowrap; }
+
+.cs-tip { position: absolute; top: -0.4rem; z-index: 2; display: flex; flex-direction: column; gap: 0.15rem; padding: 0.45rem 0.65rem; border-radius: var(--style-radius-s); border: 1px solid var(--theme-elevation-200); background: var(--theme-elevation-0); box-shadow: 0 6px 18px rgb(0 0 0 / 0.14); font-size: 0.78rem; white-space: nowrap; pointer-events: none; }
+.cs-tip__title { color: var(--theme-elevation-600); }
+.cs-tip__row { display: flex; align-items: center; gap: 0.4rem; }
+.cs-tip__row strong { font-size: 0.9rem; }
+.cs-tip__key { width: 0.75rem; height: 2px; }
+
+.cs-data { margin-top: 0.4rem; font-size: 0.82rem; }
+.cs-data summary { cursor: pointer; color: var(--cs-primary); font-weight: 600; }
+.cs-data table { margin-top: 0.4rem; }
+
+.cs-bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.55rem; }
+.cs-bars li { display: grid; grid-template-columns: minmax(6rem, 13rem) minmax(0, 1fr) auto; align-items: center; gap: 0.7rem; font-size: 0.88rem; }
+.cs-bars__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-bars__track { display: block; height: 10px; }
+.cs-bars__bar { display: block; height: 10px; min-width: 0; border-radius: 0 4px 4px 0; background: var(--cs-series-1); }
+.cs-bars__value { font-variant-numeric: tabular-nums; color: var(--theme-elevation-700); white-space: nowrap; }
+
+.cs-scroll { overflow-x: auto; max-width: 100%; }
+.cs-columns > * { min-width: 0; }
 .cs-table { width: 100%; border-collapse: collapse; }
 .cs-table th, .cs-table td { text-align: left; padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--theme-elevation-150); vertical-align: middle; }
 .cs-table th { font-size: 0.72rem; color: var(--theme-elevation-700); text-transform: uppercase; letter-spacing: 0.05em; }

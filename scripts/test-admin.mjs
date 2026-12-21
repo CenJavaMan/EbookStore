@@ -154,13 +154,22 @@ check('a new book tells you to save first', newBook.includes('Before publishing'
 console.log('\nMenu, sign in and access')
 const loginPage = ""
 check('the sign in page says who it is for', (await new Session({ locale: 'en' }).get('/admin/login')).html.includes('Store owner and administrator sign in'), loginPage.slice(0, 80))
-const at = (word, from) => home.indexOf(word, from)
-const c = at('Catalog', 0), s = at('Sales', c), a = at('Accounts', s), t = at('Technical', a)
-check('the collection menu is grouped in order: Catalog, Sales, Accounts, Technical', c > 0 && s > c && a > s && t > a, [c, s, a, t].join())
-check('"Customer libraries" is the plain name of entitlements, and shortcuts sit above the groups', home.includes('Customer libraries') && home.includes('Sales report') && home.indexOf('Sales report') < home.indexOf('Catalog'))
+const menuOf = (html) => {
+  const start = html.indexOf('aria-label="Admin"')
+  return start < 0 ? '' : html.slice(start, html.indexOf('</nav>', start))
+}
+const menu = text(`<x ${menuOf(home)}`)
+const titles = ['Overview', 'Sales', 'Catalog', 'People'].map((title) => menu.indexOf(title))
+check('the sidebar is grouped in order: Overview, Sales, Catalog, People', titles.every((at, i) => at >= 0 && (i === 0 || at > titles[i - 1])), titles.join())
+check('with plain names and the common pages', ['Home', 'Sales report', 'Orders', 'Payments', 'Customer libraries', 'Books', 'Ebook files', 'Accounts'].every((label) => menu.includes(label)))
+check('badges count waiting orders, payments to refund and drafts', /Orders 1 waiting for payment/.test(menu) && /Payments 1 need a refund/.test(menu) && /Books 1 drafts/.test(menu), menu)
+check('an owner sees no carts or technical tables in the sidebar', !menu.includes('Carts') && !menu.includes('Technical'))
+check('the sidebar offers adding a book, opening the store and logging out', home.includes('cs-nav__add') && home.includes('href="/admin/logout"') && home.includes('Store owner'))
 const superSession = await login2('superadmin')
 const superHome = (await superSession.get('/admin')).html
 check('the superadmin also gets the accounts shortcut', superHome.includes('Customers and staff'))
+const superMenu = text(`<x ${menuOf(superHome)}`)
+check('and the carts and technical tables in the sidebar', superMenu.includes('Carts') && superMenu.includes('Technical') && superMenu.includes('Payment events'))
 const buyer = await login2('b1')
 const buyerHome = text((await buyer.get('/admin')).html)
 check('a buyer sees none of it', !buyerHome.includes('Latest orders') && !buyerHome.includes('Net revenue') && !buyerHome.includes('Needs your attention'))

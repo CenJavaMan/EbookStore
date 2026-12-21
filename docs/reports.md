@@ -23,6 +23,24 @@ Periods: last 7 / 30 / 90 days, all time, or a custom range (from and to, both d
 (unknown preset, an impossible date such as 2026-02-30, start after end, more than 800 days) falls back to the
 last 30 days instead of failing. The chart is per day up to about three months and per month beyond that.
 
+## Charts
+
+| Chart | Home | Sales report |
+| --- | --- | --- |
+| Net revenue over time, one chart per currency | yes | yes |
+| Paid orders over time, stacked by currency | yes | yes |
+| What happened to the orders (paid, waiting, expired, cancelled, failed, refunded) | yes | yes |
+| Best sellers (copies) | top 5 | top 10 |
+| New customers over time | | yes |
+| Sales by category | | yes |
+| Which weekday and what hour customers buy (Jakarta time) | | yes |
+
+Hover a column (or focus the chart and use the arrow keys) to read its value; every time chart also has a
+**Show data** table with the same numbers. Money is never mixed: each currency has its own chart and axis, and IDR
+keeps the first colour, USD the second. The two colours (`--cs-series-1/2` in `custom.scss`) were checked for colour
+blindness and contrast in light and dark. Charts are drawn with plain HTML and CSS (`column-chart.tsx`,
+`sales-charts.tsx`); there is no chart library. Extra series come from `getSalesBreakdown` in `src/lib/reports`.
+
 ## How it is built
 
 - `src/lib/reports/period.ts`: period rules (pure, unit tested).
