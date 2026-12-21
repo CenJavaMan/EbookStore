@@ -46,10 +46,32 @@ const { getPayload } = await import('payload')
 const { sql } = await import('@payloadcms/db-postgres')
 const { default: config } = await import('../src/payload.config.ts')
 const payload = await getPayload({ config })
-const run = async (query) => (await payload.db.drizzle.execute(query)).rows
+
+// A long run against a remote database can lose a connection. Every Payload write is one transaction, so a
+// dropped one did not happen and can simply be tried again.
+payload.db.pool?.on('error', () => {})
+const TRANSIENT = /terminated|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EPIPE|ENOTFOUND|EAI_AGAIN|connection/i
+const retry = async (operation) => {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await operation()
+    } catch (error) {
+      const why = [error?.message, error?.code, error?.cause?.message, error?.cause?.code].join(' ')
+      if (attempt >= 6 || !TRANSIENT.test(why)) throw error
+      console.warn(`  connection dropped, trying again (${attempt})`)
+      await new Promise((resolve) => setTimeout(resolve, attempt * 2000))
+    }
+  }
+}
+for (const name of ['create', 'update', 'find', 'findByID', 'count', 'delete']) {
+  const original = payload[name].bind(payload)
+  // Fresh copies per attempt: Payload writes into the objects it is given.
+  payload[name] = (args) => retry(() => original({ ...args, ...(args.data ? { data: { ...args.data } } : {}), ...(args.context ? { context: { ...args.context } } : {}) }))
+}
+const run = (query) => retry(async () => (await payload.db.drizzle.execute(query)).rows)
 // A NEW object for every call: the storage plugin writes a "skip the upload" flag into req.context, so a shared
 // context object would silently leave later covers and ebook files out of storage.
-const quiet = () => ({ overrideAccess: true, context: { skipRevalidate: true } })
+const quiet = () => ({ overrideAccess: true, depth: 0, context: { skipRevalidate: true } })
 
 const dummyUsers = async () => (await payload.find({ collection: 'users', where: { email: { like: DOMAIN } }, limit: 500, pagination: false, depth: 0, ...quiet() })).docs
 
